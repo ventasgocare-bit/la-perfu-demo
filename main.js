@@ -19,14 +19,14 @@
   var world = "arabes";        // mundo de la mesa: arabes | marcas | regalos
   var chip = "all";            // filtro dentro del mundo
   var WORLDS = {
-    arabes:  { eyebrow: "Perfumería árabe · Providencia", title: "Perfumes árabes<br>originales." },
-    marcas:  { eyebrow: "Marcas de diseñador", title: "Perfumes de marca<br>originales." },
-    formatos: { eyebrow: "Formatos de 30, 50 y 200 ml", title: "Minis y<br>desodorantes." },
-    regalos: { eyebrow: "Elige por presupuesto", title: "Regalos<br>de Navidad." }
+    arabes:  { eyebrow: "Perfumería árabe · Providencia", title: "Perfumes árabes <br>originales." },
+    marcas:  { eyebrow: "Marcas de diseñador", title: "Perfumes de marca <br>originales." },
+    formatos: { eyebrow: "Formatos de 30, 50 y 200 ml", title: "Minis y <br>desodorantes." },
+    regalos: { eyebrow: "Elige por presupuesto", title: "Regalos <br>de Navidad." }
   };
 
   // table state
-  var G = { n: 1, step: 1, th: 0, R: 600, W: 260, H: 420, floor: 500, eye: 0, persp: 1600 };
+  var G = { n: 1, step: 1, th: 0, off: 0, R: 600, W: 260, H: 420, floor: 500, eye: 0, persp: 1600 };
   var tween = null, vel = 0, dragging = false, auto = true, idleTimer = null, intro = 0, introT0 = 0;
   // The stone disc is drawn no larger than this (CSS px) and scaled up with transform.
   // With 37+ bottles the real disc is over 5.000 px wide and the browser started dropping parts of the bottles.
@@ -35,18 +35,41 @@
 
   function ease(p) { return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
   function wrapPi(a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; }
+  // La ronda: la mesa tiene un máximo de puestos. Con más frascos, los que no caben esperan detrás y entran al girar,
+  // así la mesa no crece y siempre se ven los demás frascos alrededor.
+  function slots(n) { return Math.min(n, mq.matches ? 14 : 18); }
+  function wrapS(a, s) { a = (a + s / 2) % s; if (a < 0) a += s; return a - s / 2; }
+  function span() { return G.n * G.step; }
+  function setTh(v) { G.off += G.th - v; G.th = v; }      // salto de posición sin que gire la piedra
 
   /* ================= Geometry ================= */
   function geomFor(n) {
-    var h = stage.clientHeight, mob = mq.matches, step = TAU / n;
-    var H = mob ? Math.min(h * 0.36, 300) : Math.max(250, Math.min(h * 0.46, 470));
-    var W = H * 0.6;
-    var R = Math.max(W * (mob ? 1.45 : 1.65) / step, W * 1.3);
-    var persp = mob ? 1100 : 1700;
-    // camera height: above the bottles, looking down at the table
-    var eyeK = mob ? 1.4 : 1.5, sBack = persp / (persp + 2 * R);
-    var floor = (mob ? 76 : 84) + eyeK * H - (eyeK - 1) * H * sBack;
-    return { n: n, step: step, H: H, W: W, R: R, persp: persp, floor: floor, eye: floor - eyeK * H };
+    var h = stage.clientHeight, mob = mq.matches, step = TAU / slots(n);
+    var persp = mob ? 1100 : 1700, eyeK = mob ? 1.4 : 1.5;
+    var H = mob ? Math.min(h * 0.36, 300) : Math.min(h * 0.46, 470), g, i;
+    // en computador el nombre y el botón van bajo el borde de la mesa y tienen que caber: en ventanas bajas la mesa se achica
+    var room = capRoom(h);
+    for (i = 0; i < 16; i++) {
+      var W = H * 0.6, R = Math.max(W * (mob ? 1.26 : 1.65) / step, W * 1.3);   // en celular van más juntos para que se vean los vecinos
+      // camera height: above the bottles, looking down at the table
+      var sBack = persp / (persp + 2 * R);
+      var floor = (mob ? 76 : h < 700 ? 98 : 84) + eyeK * H - (eyeK - 1) * H * sBack, eye = floor - eyeK * H;
+      var cap = eye + (floor - eye) * persp / (persp - 1.1 * W) + (mob ? 10 : 18);   // bajo el borde delantero de la mesa
+      g = { n: n, step: step, H: H, W: W, R: R, persp: persp, floor: floor, eye: eye, cap: cap };
+      if (mob || cap <= room || H <= 150) break;
+      H *= 0.95;
+    }
+    return g;
+  }
+  // hasta dónde puede bajar el nombre del frasco: en ventanas angostas va sobre el título y los filtros, no entre ellos
+  function capRoom(h) {
+    if (mq.matches) return h - 270;
+    var cap = $("[data-cap]"), ui = $(".overview-ui"), capH = (cap && cap.offsetHeight) || 92, under = 16;
+    if (window.innerWidth <= 1200 && ui) {
+      var f = $(".filters"), c = $(".ov-copy");
+      under = Math.max(f ? f.offsetHeight : 0, c ? c.offsetHeight : 0) + (parseFloat(getComputedStyle(ui).paddingBottom) || 24) + 10;
+    }
+    return h - capH - 12 - under;
   }
   function layout() {
     if (morph) endMorph();
@@ -69,42 +92,48 @@
     rig.style.setProperty("--tl", ((D / 2 + G.R) / D * 100) + "%");
     tableLight.style.transform = "translate3d(0,0.5px," + (-G.R) + "px) rotateX(90deg) scale(" + G.ts.toFixed(4) + ")";
 
-    // caption sits just under the front edge of the table
-    var zf = D / 2 - G.R; // front edge of the disc (world z)
-    var capY = G.eye + (G.floor - G.eye) * G.persp / (G.persp - zf);
-    // en celular, con mesas grandes el borde baja y el botón se montaba sobre el título: tope fijo sobre el texto
-    stage.style.setProperty("--cap", Math.round(mob ? Math.min(capY + 10, stage.clientHeight - 270) : capY + 18) + "px");
+    // caption sits just under the front edge of the table, never over the text below
+    stage.style.setProperty("--cap", Math.round(Math.min(g.cap, capRoom(stage.clientHeight))) + "px");
   }
 
   // camera = the rig is moved toward the viewer (dolly) and up/down
   function setCamera() {
     var h = stage.clientHeight, mob = mq.matches;
     if (mode !== "focus") { rig.style.transform = "translate3d(0,0,0)"; return; }
-    var Hs = mob ? Math.min(h * 0.44, h - 330 - 110) : Math.min(h * 0.64, 620);
+    // en celular el frasco se apoya justo sobre la ficha, que cambia de alto (referencia, notas)
+    var info = mob ? $(".fx-info") : null, yb0 = h - 330 - 8;
+    if (info && info.offsetHeight) yb0 = Math.min(yb0, h - 196 - info.offsetHeight - 10);
+    var Hs = mob ? Math.min(h * 0.44, yb0 - 102) : Math.min(h * 0.64, 620);
     var s = Hs / G.H;
     var dz = G.persp * (1 - 1 / s);
-    var yb = mob ? h - 330 - 8 : h * 0.5 + Hs / 2 + 6;           // where the bottle base should land on screen
+    var yb = mob ? yb0 : h * 0.5 + Hs / 2 + 6;           // where the bottle base should land on screen
     var fy = G.eye + (yb - G.eye) / s - G.floor;
     rig.style.transform = "translate3d(0," + fy.toFixed(1) + "px," + dz.toFixed(1) + "px)";
   }
 
   /* ================= Render loop ================= */
   function render() {
-    var k, it, a, x, z, d, b;
+    var k, it, a, x, z, d, b, sp = span(), ringed = sp > TAU + 1e-6, fade;
     for (k = 0; k < vis.length; k++) {
       it = vis[k];
       a = k * G.step - G.th;
+      if (ringed) {
+        a = wrapS(a, sp);
+        if (Math.abs(a) >= Math.PI) { if (!it._hid) { it._hid = true; it.style.visibility = "hidden"; } continue; }   // espera detrás
+      }
+      if (it._hid) { it._hid = false; it.style.visibility = ""; }
+      fade = ringed ? clamp01((Math.PI - Math.abs(a)) / (G.step * 0.7)) : 1;     // entra y sale por el fondo sin saltos
       x = G.R * Math.sin(a);
       z = G.R * Math.cos(a) - G.R;
       d = (Math.cos(a) + 1) / 2;
       b = (0.12 + 0.88 * Math.pow(d, 2.2)) * (0.15 + 0.85 * intro);
       var op = 1;
       if (mode === "focus" && it !== cur) { b *= 0.55; op = Math.max(0, Math.min(1, (d - 0.62) / 0.2)); }
-      it.style.opacity = it.classList.contains("is-off") ? "" : op.toFixed(2);
+      it.style.opacity = it.classList.contains("is-off") ? "" : (op * fade).toFixed(2);
       it.style.transform = "translate3d(" + (x - G.W / 2).toFixed(1) + "px," + (-G.H).toFixed(1) + "px," + z.toFixed(1) + "px)";
       it.style.filter = "brightness(" + b.toFixed(3) + ")";
     }
-    table.style.transform = "translate3d(0,1px," + (-G.R) + "px) rotateX(90deg) rotateZ(" + G.th.toFixed(4) + "rad) scale(" + (G.ts || 1).toFixed(4) + ")";
+    table.style.transform = "translate3d(0,1px," + (-G.R) + "px) rotateX(90deg) rotateZ(" + (G.th + G.off).toFixed(4) + "rad) scale(" + (G.ts || 1).toFixed(4) + ")";
   }
 
   function frontItem() {
@@ -138,7 +167,10 @@
   function rotateTo(target, dur) { tween = { from: G.th, to: target, t0: performance.now(), dur: dur || 900 }; vel = 0; }
   function targetFor(it) {
     var base = tween ? tween.to : G.th;
-    return base + wrapPi(vis.indexOf(it) * G.step - base);
+    var d = wrapS(vis.indexOf(it) * G.step - base, span()), max = 6 * G.step;
+    // si está lejos en la ronda, se parte desde más cerca en vez de dar vueltas enteras
+    if (Math.abs(d) > max) { tween = null; setTh(base + d - (d > 0 ? max : -max)); return G.th + (d > 0 ? max : -max); }
+    return base + d;
   }
   function snap() { rotateTo(Math.round(G.th / G.step) * G.step, 650); }
   function pauseAuto(ms) {
@@ -159,6 +191,7 @@
     capTimer = setTimeout(function () {
       $("[data-cap-brand]").textContent = p.brand || "";
       $("[data-cap-name]").textContent = p.name || "";
+      var ci = $("[data-cap-insp]"); if (ci) ci.textContent = p.insp ? "Inspirado en " + p.insp.split(" · ")[0] : "";
       $("[data-cap-count]").textContent = pad2(vis.indexOf(it) + 1) + " / " + pad2(vis.length);
       cap.classList.remove("is-changing");
     }, 160);
@@ -191,6 +224,7 @@
     $("[data-fx-count]").textContent = pad2(vis.indexOf(cur) + 1) + " / " + pad2(vis.length);
     setSize("100 ml");
     buildViews(p);
+    if (mode === "focus") setCamera();
   }
   function setSize(s) {
     size = s;
@@ -262,7 +296,7 @@
       var k = (vis.indexOf(cur) + dir + vis.length) % vis.length;
       cur = vis[k]; fill();
       var base = tween ? tween.to : G.th;
-      rotateTo(base + wrapPi(k * G.step - base), 900);
+      rotateTo(base + wrapS(k * G.step - base, span()), 900);
     } else {
       pauseAuto();
       var b2 = tween ? tween.to : Math.round(G.th / G.step) * G.step;
@@ -288,15 +322,6 @@
       if (w.indexOf("regalos") < 0 && w.indexOf("formatos") < 0) b.setAttribute("data-world", w.concat("regalos").join(" "));
     });
     items = $$(".item", rig);
-    // Inspiraciones: fuera las tarjetas de perfumes agotados; si queda menos de dos, se oculta la sección
-    $$(".duo__card[data-open]").forEach(function (card) {
-      var p = P[card.getAttribute("data-open")];
-      if (p && p.inv && p.stock === 0) { var li = card.closest("li") || card; li.remove(); }
-    });
-    if ($$(".duo__card").length < 2) {
-      var sec = $("#inspiraciones"); if (sec) sec.hidden = true;
-      $$("a[href=\"#inspiraciones\"]").forEach(function (a) { a.hidden = true; });
-    }
     items.forEach(function (b) { b._h = b.style.getPropertyValue("--h") || "1"; b.classList.toggle("is-off", isOut(chip, b)); });
     // parte con Yara al frente (el árabe con más stock)
     layout();
@@ -374,8 +399,10 @@
     if (mq.addEventListener) mq.addEventListener("change", layout);
 
     // links from other sections ("Ver" in Inspiraciones)
-    $$("[data-open]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest("[data-open]") : null;
+      if (!btn) return;
+      {
         var it = items.filter(function (x) { return x.getAttribute("data-id") === btn.getAttribute("data-open"); })[0];
         if (!it) return;
         var t0 = performance.now();
@@ -384,7 +411,7 @@
           if (window.scrollY < 4 || performance.now() - t0 > 1500) { window.scrollTo(0, 0); openFocus(it); }
           else requestAnimationFrame(wait);
         })();
-      });
+      }
     });
   }
 
@@ -429,7 +456,7 @@
     var keep = front && !front.classList.contains("is-off") ? front : null;
     layout();
     tween = null; vel = 0;
-    G.th = keep ? vis.indexOf(keep) * G.step : 0;
+    setTh(keep ? vis.indexOf(keep) * G.step : 0);
     front = null;
     render();
   }
@@ -456,16 +483,17 @@
     var g0 = { n: G.n, step: G.step, H: G.H, W: G.W, R: G.R, persp: G.persp, floor: G.floor, eye: G.eye };
     var th0 = G.th;
     items.forEach(function (it) { it._a0 = null; it._a1 = null; });
-    vis.forEach(function (it, k) { it._a0 = wrapPi(k * g0.step - th0); });
+    var s0 = g0.n * g0.step;
+    vis.forEach(function (it, k) { var a = wrapS(k * g0.step - th0, s0); it._a0 = Math.abs(a) < Math.PI ? a : null; });   // solo los que están en la ronda
     var next = items.filter(function (b) { return !isOut(f, b); });
     if (!next.length) next = inWorld();
     var g1 = geomFor(next.length);
     // keep the bottle nearest the front where it is, so the eye has an anchor
     var anchor = null, best = 99;
     next.forEach(function (it) { if (it._a0 !== null && Math.abs(it._a0) < best) { best = Math.abs(it._a0); anchor = it; } });
-    var th1 = anchor ? next.indexOf(anchor) * g1.step : 0;
-    th1 = th0 + wrapPi(th1 - th0);
-    next.forEach(function (it, k) { it._a1 = wrapPi(k * g1.step - th1); });
+    var th1 = anchor ? next.indexOf(anchor) * g1.step : 0, s1 = g1.n * g1.step;
+    var dd = anchor ? anchor._a0 : 0;                 // lo que gira la piedra: lo mismo que se mueve el frasco ancla
+    next.forEach(function (it, k) { var a = wrapS(k * g1.step - th1, s1); it._a1 = Math.abs(a) < Math.PI ? a : null; });
     var list = items.filter(function (it) { return it._a0 !== null || it._a1 !== null; });
     var order = 0;
     list.forEach(function (it) {
@@ -475,7 +503,7 @@
       if (it._a1 === null) it._a1 = it._a0;            // leaves in place
       it._a1 = it._a0 + wrapPi(it._a1 - it._a0);       // shortest way round
       it._dl = it._p0 === 0 ? Math.min(0.14, (order++) * 0.025) : 0;   // light stagger for arrivals
-      it.classList.remove("is-off");
+      it.classList.remove("is-off"); it._hid = false; it.style.visibility = "";
     });
     vis = next;
     tween = null; vel = 0; dragging = false;
@@ -483,7 +511,7 @@
     var D0 = 2 * g0.R + 2.2 * g0.W, D1 = 2 * g1.R + 2.2 * g1.W, Dmax = Math.max(D0, D1);
     discSize(Dmax);                                                   // one repaint now instead of one per frame
     rig.style.setProperty("--tl", ((0.5 + g1.R / D1) * 100) + "%");
-    morph = { t0: performance.now(), dur: mq.matches ? 650 : 750, list: list, g0: g0, g1: g1, th0: th0, th1: th1, Dmax: Dmax, w: stage.clientWidth, front: anchor || next[0], capped: false };
+    morph = { t0: performance.now(), dur: mq.matches ? 650 : 750, list: list, g0: g0, g1: g1, th0: th0, th1: th1, disc0: th0 + G.off, dd: dd, Dmax: Dmax, w: stage.clientWidth, front: anchor || next[0], capped: false };
     morphFrame(morph.t0);                         // first frame right away: size and scale change together
     pauseAuto(4500);
   }
@@ -495,7 +523,7 @@
     scene.style.perspectiveOrigin = (m.w / 2) + "px " + g.eye.toFixed(1) + "px";
     rig.style.transform = "translate3d(0," + (g.floor - m.g0.floor).toFixed(1) + "px,0)";
     tableLight.style.transform = "translate3d(0,0.5px," + (-g.R).toFixed(1) + "px) rotateX(90deg) scale(" + ts.toFixed(4) + ")";
-    G.th = m.th0 + (m.th1 - m.th0) * e;
+    var dth = m.disc0 + m.dd * e;
     m.list.forEach(function (it) {
       var a = it._a0 + (it._a1 - it._a0) * e, pres = 1;
       if (it._p0 && !it._p1) pres = 1 - ease(clamp01(p / 0.6));                      // leaving
@@ -507,7 +535,7 @@
       it.style.transform = "translate3d(" + (x - g.W / 2).toFixed(1) + "px," + (-g.H + sink).toFixed(1) + "px," + z.toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
       it.style.filter = "brightness(" + b.toFixed(3) + ")";
     });
-    table.style.transform = "translate3d(0,1px," + (-g.R).toFixed(1) + "px) rotateX(90deg) rotateZ(" + G.th.toFixed(4) + "rad) scale(" + ts.toFixed(4) + ")";
+    table.style.transform = "translate3d(0,1px," + (-g.R).toFixed(1) + "px) rotateX(90deg) rotateZ(" + dth.toFixed(4) + "rad) scale(" + ts.toFixed(4) + ")";
     if (!m.capped && p >= 0.45) { m.capped = true; setFront(m.front); }      // caption changes once the new front is arriving
     if (p >= 1) endMorph();
   }
@@ -516,7 +544,7 @@
     morph = null;
     items.forEach(function (b) { b.classList.toggle("is-off", vis.indexOf(b) < 0); });
     applyGeom(m.g1);
-    G.th = m.th1;
+    G.th = m.th1; G.off = m.disc0 + m.dd - m.th1;
     if (!m.capped) setFront(m.front);
     rig.style.transform = "translate3d(0,0,0)";
     render();
@@ -547,35 +575,141 @@
   }
 
   /* ================= Inspiraciones: inclinación 3D ================= */
-  function initDuos() {
-    var cards = $$(".duo__card");
-    cards.forEach(function (c) {
-      c.addEventListener("pointermove", function (e) {
-        if (e.pointerType !== "mouse") return;
-        var r = c.getBoundingClientRect();
-        var px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
-        c.style.setProperty("--ry", (px * 16).toFixed(2) + "deg");
-        c.style.setProperty("--rx", (-py * 8).toFixed(2) + "deg");
-      });
-      c.addEventListener("pointerleave", function () { c.style.setProperty("--ry", "0deg"); c.style.setProperty("--rx", "0deg"); });
-    });
-    // celular / sin mouse: las escenas giran levemente según su posición en el carrusel
-    var list = $("[data-duos]");
-    if (!list) return;
-    var onScroll = function () {
-      if (!mq.matches) return;
-      var mid = window.innerWidth / 2;
-      cards.forEach(function (c) {
-        var r = c.getBoundingClientRect();
-        var off = Math.max(-1, Math.min(1, (r.left + r.width / 2 - mid) / r.width));
-        c.style.setProperty("--ry", (-off * 14).toFixed(2) + "deg");
-      });
-    };
-    list.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[ch]; }); }
+  function norm(s) { s = String(s).toLowerCase(); return s.normalize ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s; }
+  // lo que está hoy en la página (initTable ya sacó lo que no tiene stock)
+  function rows() {
+    return items.map(function (b) {
+      var id = b.getAttribute("data-id"), p = P[id] || {}, im = b.querySelector("img");
+      return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), h: parseFloat(b._h) || 1, src: im ? im.getAttribute("src") : p.img };
+    }).filter(function (r) { return r.p.name; });
   }
 
-  /* ================= Header ================= */
+  /* ================= Inspiraciones: se busca por la marca de referencia ================= */
+  function initDuos() {
+    var list = $("[data-duos]"), bar = $("[data-insp-bar]"), sec = $("#inspiraciones");
+    if (!list || !bar) return;
+    var all = rows().filter(function (r) { return r.p.insp; }).map(function (r) {
+      var s = r.p.insp.split(" · "); r.ref = s[0]; r.house = s[1] || ""; return r;
+    }).sort(function (x, y) { return y.p.stock - x.p.stock; });
+    if (all.length < 2) {
+      if (sec) sec.hidden = true;
+      $$("a[href=\"#inspiraciones\"]").forEach(function (a) { a.hidden = true; });
+      return;
+    }
+    var by = {};
+    all.forEach(function (r) { (by[r.house] = by[r.house] || []).push(r); });
+    var houses = Object.keys(by).filter(function (k) { return k && by[k].length > 1; })
+      .sort(function (x, y) { return by[y].length - by[x].length || x.localeCompare(y); });
+    var rest = all.filter(function (r) { return houses.indexOf(r.house) < 0; });
+    var groups = [{ label: "Destacados", list: all.filter(function (r) { return r.w === "arabes"; }).slice(0, 6) }]
+      .concat(houses.map(function (k) { return { label: k, list: by[k] }; }));
+    if (rest.length) groups.push({ label: "Otras marcas", list: rest });
+
+    function card(r) {
+      var p = r.p, duo = !!p.ref;
+      return '<li class="duo"><button type="button" class="duo__card" data-open="' + r.id + '" aria-label="Ver ' + esc(p.name) + ', inspirado en ' + esc(r.ref) + '">' +
+        '<span class="duo__stage"><span class="duo__scene"><span class="duo__floor"></span>' +
+        (duo ? '<figure class="duo__b duo__b--de"><img src="' + p.ref + '" alt="' + esc(r.ref + " de " + r.house) + '" loading="lazy"></figure>' : "") +
+        '<figure class="duo__b duo__b--ar' + (duo ? "" : " duo__b--solo") + (r.wide ? " is-wide" : "") + '"><img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" loading="lazy"></figure></span></span>' +
+        '<span class="duo__txt"><span class="duo__ar"><small>' + esc(p.brand) + '</small>' + esc(p.name) + '</span><span class="duo__vs">inspirado en</span>' +
+        '<span class="duo__de"><small>' + esc(r.house) + '</small>' + esc(r.ref) + '</span></span>' +
+        '<span class="duo__go"><span>Ver perfume →</span><b>' + clp(p.price) + '</b></span></button></li>';
+    }
+    function show(k) {
+      list.innerHTML = groups[k].list.map(card).join("");
+      list.scrollLeft = 0;
+      $$(".chip", bar).forEach(function (x, n) { x.classList.toggle("is-active", n === k); });
+      tilt();
+    }
+    bar.innerHTML = groups.map(function (g, k) { return '<button type="button" class="chip" data-insp="' + k + '">' + esc(g.label) + '</button>'; }).join("");
+    bar.addEventListener("click", function (e) { var x = e.target.closest("[data-insp]"); if (x) show(+x.getAttribute("data-insp")); });
+
+    // la escena se inclina con el mouse; en celular, según la posición en el carrusel
+    list.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      var cd = e.target.closest(".duo__card"); if (!cd) return;
+      var r = cd.getBoundingClientRect();
+      cd.style.setProperty("--ry", (((e.clientX - r.left) / r.width - 0.5) * 16).toFixed(2) + "deg");
+      cd.style.setProperty("--rx", (-((e.clientY - r.top) / r.height - 0.5) * 8).toFixed(2) + "deg");
+    });
+    list.addEventListener("pointerout", function (e) {
+      var cd = e.target.closest(".duo__card");
+      if (cd && !cd.contains(e.relatedTarget)) { cd.style.setProperty("--ry", "0deg"); cd.style.setProperty("--rx", "0deg"); }
+    });
+    function tilt() {
+      if (!mq.matches) return;
+      var mid = window.innerWidth / 2;
+      $$(".duo__card", list).forEach(function (cd) {
+        var r = cd.getBoundingClientRect();
+        var off = Math.max(-1, Math.min(1, (r.left + r.width / 2 - mid) / r.width));
+        cd.style.setProperty("--ry", (-off * 14).toFixed(2) + "deg");
+      });
+    }
+    list.addEventListener("scroll", tilt, { passive: true });
+    show(0);
+  }
+
+  /* ================= Catálogo: la misma lista de la mesa, en grilla ================= */
+  function initCatalog() {
+    var grid = $("[data-cat-grid]"); if (!grid) return;
+    var tabs = $$("[data-cat-tab]"), gs = $$("[data-cat-g]"), q = $("[data-cat-q]"), sel = $("[data-cat-sort]"), more = $("[data-cat-more]"), count = $("[data-cat-count]");
+    var PAGE = 20, st = { tab: "arabes", g: "", sort: "stock", q: "", n: PAGE };
+    var all = rows(), order = ["arabes", "marcas", "formatos"];
+    all.forEach(function (r) { r.key = norm([r.p.name, r.p.brand, r.p.insp || "", (r.p.tags || []).join(" "), r.p.size || ""].join(" ")); });
+    tabs.forEach(function (t) {
+      var n = all.filter(function (r) { return r.w === t.getAttribute("data-cat-tab"); }).length;
+      if (!n) { t.hidden = true; return; }
+      var s = document.createElement("span"); s.textContent = n; t.appendChild(s);
+    });
+    function current() {
+      var words = norm(st.q).split(/\s+/).filter(Boolean);
+      var out = all.filter(function (r) {
+        if (words.length) return words.every(function (w) { return r.key.indexOf(w) >= 0; });
+        if (r.w !== st.tab) return false;
+        return !st.g || r.p.gender === st.g || r.p.gender === "Unisex";
+      });
+      out.sort(function (x, y) {
+        if (words.length && x.w !== y.w) return order.indexOf(x.w) - order.indexOf(y.w);     // árabes primero
+        if (st.sort === "asc") return x.p.price - y.p.price;
+        if (st.sort === "desc") return y.p.price - x.p.price;
+        if (st.sort === "az") return x.p.name.localeCompare(y.p.name, "es");
+        return y.p.stock - x.p.stock;
+      });
+      return out;
+    }
+    function card(r) {
+      var p = r.p, fmt = [p.size, p.gender].filter(Boolean).join(" · ");
+      return '<li class="pc"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
+        '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" loading="lazy"></button>' +
+        '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
+        (p.insp ? '<p class="pc__insp">Inspirado en ' + esc(p.insp.split(" · ")[0]) + '</p>' : "") +
+        '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
+        '<button type="button" class="pc__add" data-cat-add="' + r.id + '">Agregar al carro</button></div></li>';
+    }
+    function draw() {
+      var list = current(), s = st.q.trim();
+      grid.innerHTML = list.slice(0, st.n).map(card).join("");
+      if (s) count.textContent = list.length ? list.length + (list.length === 1 ? " resultado" : " resultados") + " para \u201c" + s + "\u201d" : "Sin resultados para \u201c" + s + "\u201d";
+      else count.textContent = list.length + (list.length === 1 ? " producto" : " productos");
+      more.hidden = list.length <= st.n;
+      more.textContent = "Ver más (" + Math.max(0, list.length - st.n) + ")";
+      tabs.forEach(function (t) { t.classList.toggle("is-active", !s && t.getAttribute("data-cat-tab") === st.tab); });
+      gs.forEach(function (g) { g.classList.toggle("is-active", g.getAttribute("data-cat-g") === st.g); g.disabled = !!s; });
+    }
+    tabs.forEach(function (t) { t.addEventListener("click", function () { st.tab = t.getAttribute("data-cat-tab"); st.g = ""; st.q = ""; q.value = ""; st.n = PAGE; draw(); }); });
+    gs.forEach(function (g) { g.addEventListener("click", function () { st.g = g.getAttribute("data-cat-g"); st.n = PAGE; draw(); }); });
+    q.addEventListener("input", function () { st.q = q.value; st.n = PAGE; draw(); });
+    sel.addEventListener("change", function () { st.sort = sel.value; st.n = PAGE; draw(); });
+    more.addEventListener("click", function () { st.n += PAGE; draw(); });
+    grid.addEventListener("click", function (e) {
+      var x = e.target.closest("[data-cat-add]"); if (!x) return;
+      var id = x.getAttribute("data-cat-add"), p = P[id] || {};
+      addToCart(id, p.inv ? p.size : "100 ml");
+    });
+    draw();
+  }
+
   function initHeader() {
     var h = $(".site-header");
     var on = function () { h.classList.toggle("is-solid", window.scrollY > window.innerHeight - 90); };
@@ -659,6 +793,7 @@
     safe(initTable, "table");
     safe(initFilters, "filters");
     safe(initDuos, "duos");
+    safe(initCatalog, "catalog");
     safe(initHeader, "header");
     safe(initCart, "cart");
     safe(initReveal, "reveal");

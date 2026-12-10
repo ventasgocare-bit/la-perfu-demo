@@ -610,8 +610,8 @@
       var p = r.p, duo = !!p.ref;
       return '<li class="duo"><button type="button" class="duo__card" data-open="' + r.id + '" aria-label="Ver ' + esc(p.name) + ', inspirado en ' + esc(r.ref) + '">' +
         '<span class="duo__stage"><span class="duo__scene"><span class="duo__floor"></span>' +
-        (duo ? '<figure class="duo__b duo__b--de"><img src="' + p.ref + '" alt="' + esc(r.ref + " de " + r.house) + '" loading="lazy"></figure>' : "") +
-        '<figure class="duo__b duo__b--ar' + (duo ? "" : " duo__b--solo") + (r.wide ? " is-wide" : "") + '"><img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" loading="lazy"></figure></span></span>' +
+        (duo ? '<figure class="duo__b duo__b--de"><img src="' + p.ref + '" alt="' + esc(r.ref + " de " + r.house) + '" decoding="async"></figure>' : "") +
+        '<figure class="duo__b duo__b--ar' + (duo ? "" : " duo__b--solo") + (r.wide ? " is-wide" : "") + '"><img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></figure></span></span>' +
         '<span class="duo__txt"><span class="duo__ar"><small>' + esc(p.brand) + '</small>' + esc(p.name) + '</span><span class="duo__vs">inspirado en</span>' +
         '<span class="duo__de"><small>' + esc(r.house) + '</small>' + esc(r.ref) + '</span></span>' +
         '<span class="duo__go"><span>Ver perfume →</span><b>' + clp(p.price) + '</b></span></button></li>';
@@ -681,7 +681,7 @@
     function card(r) {
       var p = r.p, fmt = [p.size, p.gender].filter(Boolean).join(" · ");
       return '<li class="pc"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
-        '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" loading="lazy"></button>' +
+        '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></button>' +
         '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
         (p.insp ? '<p class="pc__insp">Inspirado en ' + esc(p.insp.split(" · ")[0]) + '</p>' : "") +
         '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +

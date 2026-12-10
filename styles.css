@@ -606,3 +606,6 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .pc__price { font-size: 15px; }
   .pc__add { font-size: 10px; letter-spacing: .05em; }
 }
+
+/* tarjeta con los dos frascos cuando la foto del árabe viene con caja */
+.duo__b--ar.is-wide:not(.duo__b--solo) { height: 50%; left: 36%; }

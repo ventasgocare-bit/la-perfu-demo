@@ -602,7 +602,7 @@
     var houses = Object.keys(by).filter(function (k) { return k && by[k].length > 1; })
       .sort(function (x, y) { return by[y].length - by[x].length || x.localeCompare(y); });
     var rest = all.filter(function (r) { return houses.indexOf(r.house) < 0; });
-    var groups = [{ label: "Destacados", list: all.filter(function (r) { return r.w === "arabes"; }).slice(0, 6) }]
+    var groups = [{ label: "Destacados", list: all.filter(function (r) { return r.w === "arabes" && r.p.ref; }).slice(0, 6) }]
       .concat(houses.map(function (k) { return { label: k, list: by[k] }; }));
     if (rest.length) groups.push({ label: "Otras marcas", list: rest });
 

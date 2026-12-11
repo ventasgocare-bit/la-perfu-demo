@@ -198,8 +198,10 @@
   }
 
   /* ================= Focus (product view) ================= */
+  function stockN(p) { return p.stock == null ? 4 : p.stock; }   // orden: sin cantidad cuenta como "En stock"
   function stockText(p) {
     if (!p.inv) return "";
+    if (p.stock == null) return "En stock";   // llegó mercadería y todavía no hay cantidad en la planilla
     if (p.stock === 0) return "Agotado";
     if (p.stock === 1) return "Última unidad";
     if (p.stock <= 3) return "Quedan " + p.stock;
@@ -591,7 +593,7 @@
     if (!list || !bar) return;
     var all = rows().filter(function (r) { return r.p.insp; }).map(function (r) {
       var s = r.p.insp.split(" · "); r.ref = s[0]; r.house = s[1] || ""; return r;
-    }).sort(function (x, y) { return y.p.stock - x.p.stock; });
+    }).sort(function (x, y) { return stockN(y.p) - stockN(x.p); });
     if (all.length < 2) {
       if (sec) sec.hidden = true;
       $$("a[href=\"#inspiraciones\"]").forEach(function (a) { a.hidden = true; });
@@ -674,7 +676,7 @@
         if (st.sort === "asc") return x.p.price - y.p.price;
         if (st.sort === "desc") return y.p.price - x.p.price;
         if (st.sort === "az") return x.p.name.localeCompare(y.p.name, "es");
-        return y.p.stock - x.p.stock;
+        return stockN(y.p) - stockN(x.p);
       });
       return out;
     }
@@ -684,7 +686,7 @@
         '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></button>' +
         '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
         (p.insp ? '<p class="pc__insp">Inspirado en ' + esc(p.insp.split(" · ")[0]) + '</p>' : "") +
-        '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
+        '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock != null && p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
         '<button type="button" class="pc__add" data-cat-add="' + r.id + '">Agregar al carro</button></div></li>';
     }
     function draw() {

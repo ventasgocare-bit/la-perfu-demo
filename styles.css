@@ -618,8 +618,12 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 
 /* gorrito sobre el frasco del logo */
 .xm-wrap { position: relative; display: inline-flex; flex: none; }
-.xm-hat { position: absolute; left: 13%; top: -35%; width: 84%; aspect-ratio: 100 / 76; height: auto; transform: rotate(7deg); pointer-events: none; overflow: visible; }
-.ig__av .xm-hat { top: -33%; }
+/* mismas proporciones que en su foto de perfil: el gorro mide 112% del ancho del frasco y se apoya en la tapa */
+.xm-hat { position: absolute; left: 12.2%; top: -33.6%; width: 112%; max-width: none; height: auto; pointer-events: none; }
+/* tarjeta de Instagram: su foto de perfil, fondo negro con el logo blanco */
+[data-season="navidad"] .ig__av { width: 60px; height: 60px; align-content: center; gap: 3px; padding-top: 5px; background: #000; color: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+[data-season="navidad"] .ig__av .xm-wrap svg { width: 16px; height: 21px; }
+.ig__av .xm-igword { width: 30px; height: 7px; }
 
 /* guirnaldas de luces */
 .xm-host { position: relative; }
@@ -683,4 +687,11 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .xm-bulb::before { left: 1px; }
   [data-season="navidad"] .world--gift { gap: 6px; }
   .xm-gift { width: 12px; height: 12px; }
+}
+
+/* tablets (761 a 1040 px): el menú no cabía centrado y se montaba sobre el logo */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .site-header { grid-template-columns: auto 1fr auto; column-gap: 16px; }
+  .nav { justify-content: center; gap: clamp(7px, 1.2vw, 24px); }
+  .nav a { font-size: 12.5px; }
 }

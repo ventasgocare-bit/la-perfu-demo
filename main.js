@@ -793,14 +793,14 @@
   }
 
   /* ================= Navidad: capa de temporada =================
-     Solo corre si <html> lleva data-season="navidad": gorrito en el logo, guirnaldas de luces
+     Solo corre si <html> lleva data-season="navidad": gorro del logo de Instagram, guirnaldas de luces
      en la mesa y sobre cada sección, nieve leve en toda la página y Regalos en rojo. */
   var XM_GIFT = '<svg class="xm-gift" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.6h11v7h-11zM1.5 4.1h13v2.5h-13zM8 4.1v9.5M8 4.1c-1.3 0-3.1-.4-3.1-1.6 0-.9 1-1.3 1.8-.6C7.5 2.6 8 4.1 8 4.1zm0 0c1.3 0 3.1-.4 3.1-1.6 0-.9-1-1.3-1.8-.6C8.5 2.6 8 4.1 8 4.1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-  var XM_HAT = '<svg class="xm-hat" viewBox="0 0 100 76" aria-hidden="true">' +
-    '<path d="M13 56C12 31 29 7 53 7c20 0 34 15 38 39-4-2-9-2-12 1-2-10-8-18-17-20 5 8 8 19 8 29z" fill="#cc222c"/>' +
-    '<path d="M62 27c5 8 8 19 8 29H57c1-11 2-21 5-29z" fill="#a3161f"/>' +
-    '<rect x="5" y="49" width="72" height="17" rx="8.5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width="1"/>' +
-    '<circle cx="88" cy="53" r="9.5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width="1"/></svg>';
+  // el gorro es el mismo de la foto de perfil de @laperfucl (recortado de su logo), no un dibujo
+  function xmHat() {
+    var sc = document.querySelector('script[src*="main.js"]'), v = sc ? (sc.getAttribute("src").split("?")[1] || "") : "";
+    return '<img class="xm-hat" src="assets/img/xm-gorro.webp' + (v ? "?" + v : "") + '" alt="" width="417" height="329" decoding="async">';
+  }
   function xmGarland(host, o) {
     var NS = "http://www.w3.org/2000/svg", box = document.createElement("div"), lastW = 0;
     box.className = "xm-lights" + (o.cls ? " " + o.cls : ""); box.setAttribute("aria-hidden", "true");
@@ -831,10 +831,14 @@
     if (!stage || document.querySelector(".xm-lights")) return;
 
     // gorrito sobre la tapa del frasco del logo (encabezado, pie y tarjeta de Instagram)
+    var hat = xmHat();
     [].forEach.call(document.querySelectorAll(".logo__mark, .ig__av svg"), function (m) {
       var w = document.createElement("span"); w.className = "xm-wrap";
-      m.parentNode.insertBefore(w, m); w.appendChild(m); w.insertAdjacentHTML("beforeend", XM_HAT);
+      m.parentNode.insertBefore(w, m); w.appendChild(m); w.insertAdjacentHTML("beforeend", hat);
     });
+    // la tarjeta de Instagram muestra su foto de perfil tal cual: fondo negro, frasco blanco con gorro y el nombre debajo
+    var av = document.querySelector(".ig__av");
+    if (av) av.insertAdjacentHTML("beforeend", '<svg class="xm-igword" aria-hidden="true"><use href="#lp-word"/></svg>');
     [].forEach.call(document.querySelectorAll('.world--gift, .nav a[data-world-link="regalos"], .chip[data-filter="s:1"]'), function (el) {
       if (!el.querySelector(".xm-gift")) el.insertAdjacentHTML("afterbegin", XM_GIFT);
     });

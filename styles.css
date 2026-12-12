@@ -609,3 +609,78 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 
 /* tarjeta con los dos frascos cuando la foto del árabe viene con caja */
 .duo__b--ar.is-wide:not(.duo__b--solo) { height: 50%; left: 36%; }
+
+/* ================= NAVIDAD (capa de temporada) =================
+   Se enciende con data-season="navidad" en <html> y se apaga quitándolo.
+   Gorrito en el logo, guirnaldas de luces en la mesa y sobre cada sección,
+   nieve leve en toda la página y el rojo para Regalos, el carro y los botones de compra. */
+[data-season="navidad"] { --xmas: #a3262b; --xmas-hi: #c2353a; }
+
+/* gorrito sobre el frasco del logo */
+.xm-wrap { position: relative; display: inline-flex; flex: none; }
+.xm-hat { position: absolute; left: 13%; top: -35%; width: 84%; aspect-ratio: 100 / 76; height: auto; transform: rotate(7deg); pointer-events: none; overflow: visible; }
+.ig__av .xm-hat { top: -33%; }
+
+/* guirnaldas de luces */
+.xm-host { position: relative; }
+.xm-lights { position: absolute; left: 0; right: 0; top: 58px; height: 130px; z-index: 0; pointer-events: none; transition: opacity .5s; }
+.xm-lights--sec { top: -1px; height: 80px; }
+.xm-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.xm-lights path { fill: none; stroke: rgba(8, 7, 6, .85); stroke-width: 1.3; }
+.xm-lights--sec path { stroke: rgba(236, 230, 220, .2); stroke-width: 1; }
+.xm-set { position: absolute; inset: 0; animation: xm-tw 4.6s ease-in-out infinite; will-change: opacity; }
+.xm-set:nth-of-type(2) { animation-delay: -1.5s; }
+.xm-set:nth-of-type(3) { animation-delay: -3.1s; }
+.xm-bulb {
+  position: absolute; width: 6px; height: 7px; margin: 0 0 0 -3px; border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+  background: #fff1d6; box-shadow: 0 0 9px 3px rgba(255, 205, 135, .68), 0 0 28px 9px rgba(255, 170, 85, .24);
+}
+.xm-bulb--r { background: #ffb1a8; box-shadow: 0 0 9px 3px rgba(232, 62, 56, .78), 0 0 28px 9px rgba(214, 44, 44, .28); }
+.xm-bulb--g { background: #c3f5c6; box-shadow: 0 0 9px 3px rgba(62, 186, 96, .7), 0 0 28px 9px rgba(44, 160, 78, .24); }
+.xm-bulb::before { content: ""; position: absolute; left: 1.5px; top: -3px; width: 3px; height: 3px; background: #0b0a08; }
+@keyframes xm-tw { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.stage.is-focus > .xm-lights { opacity: .5; }
+
+/* nieve leve sobre toda la página; se va en la vista de cerca */
+.xm-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; transition: opacity .6s; }
+.xm-snow i {
+  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+  animation: xm-fall linear infinite; will-change: transform;
+}
+@keyframes xm-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx, 0), calc(100vh + 30px), 0); } }
+.xm-snow.is-quiet { opacity: 0; }
+
+/* el rojo de Navidad: Regalos, el carro y los botones de compra */
+.xm-gift { width: 14px; height: 14px; flex: none; }
+[data-season="navidad"] .world--gift { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(194, 53, 58, .75); }
+[data-season="navidad"] .world--gift .xm-gift { color: #e0565b; transition: color .3s; }
+[data-season="navidad"] .world--gift:hover { box-shadow: inset 0 0 0 1px var(--xmas-hi); }
+[data-season="navidad"] .world--gift.is-active { background: var(--xmas); color: #fff; box-shadow: none; }
+[data-season="navidad"] .world--gift.is-active .xm-gift { color: #fff; }
+[data-season="navidad"] .nav a[data-world-link="regalos"] { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+[data-season="navidad"] .nav a[data-world-link="regalos"] .xm-gift { width: 13px; height: 13px; color: #e0565b; }
+[data-season="navidad"] .chip[data-filter="s:1"] { display: inline-flex; align-items: center; gap: 7px; }
+[data-season="navidad"] .chip[data-filter="s:1"][hidden] { display: none; }
+[data-season="navidad"] .chip[data-filter="s:1"] .xm-gift { width: 13px; height: 13px; color: #e0565b; }
+[data-season="navidad"] .chip[data-filter="s:1"].is-active .xm-gift { color: var(--xmas); }
+[data-season="navidad"] .cart-btn__count.has-items { background: var(--xmas); color: #fff; border-color: var(--xmas); }
+[data-season="navidad"] .pc { position: relative; }
+[data-season="navidad"] .pc:hover { border-color: rgba(194, 53, 58, .6); }
+[data-season="navidad"] .pc__add:hover,
+[data-season="navidad"] .front-cap__go:hover { background: var(--xmas); color: #fff; border-color: var(--xmas); }
+[data-season="navidad"] .fx-buy .btn--solid:hover { background: var(--xmas); color: #fff; }
+.pc__gift { display: none; }
+[data-season="navidad"] .pc__gift {
+  position: absolute; left: 10px; top: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
+  background: var(--xmas); color: #fff; font: 600 10px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; pointer-events: none;
+}
+[data-season="navidad"] .pc__gift .xm-gift { width: 12px; height: 12px; }
+
+@media (max-width: 760px) {
+  .xm-lights { top: 46px; height: 60px; }
+  .xm-lights--sec { top: -1px; }
+  .xm-bulb { width: 5px; height: 6px; margin-left: -2.5px; }
+  .xm-bulb::before { left: 1px; }
+  [data-season="navidad"] .world--gift { gap: 6px; }
+  .xm-gift { width: 12px; height: 12px; }
+}

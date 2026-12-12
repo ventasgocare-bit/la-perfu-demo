@@ -583,7 +583,7 @@
   function rows() {
     return items.map(function (b) {
       var id = b.getAttribute("data-id"), p = P[id] || {}, im = b.querySelector("img");
-      return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), h: parseFloat(b._h) || 1, src: im ? im.getAttribute("src") : p.img };
+      return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), set: b.getAttribute("data-set") === "1", h: parseFloat(b._h) || 1, src: im ? im.getAttribute("src") : p.img };
     }).filter(function (r) { return r.p.name; });
   }
 
@@ -684,6 +684,7 @@
       var p = r.p, fmt = [p.size, p.gender].filter(Boolean).join(" · ");
       return '<li class="pc"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
         '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></button>' +
+        (r.set ? '<span class="pc__gift">' + XM_GIFT + 'Set de regalo</span>' : "") +
         '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
         (p.insp ? '<p class="pc__insp">Inspirado en ' + esc(p.insp.split(" · ")[0]) + '</p>' : "") +
         '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock != null && p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
@@ -791,6 +792,79 @@
     setTimeout(function () { els.forEach(function (e) { e.classList.add("is-visible"); }); }, 6000);
   }
 
+  /* ================= Navidad: capa de temporada =================
+     Solo corre si <html> lleva data-season="navidad": gorrito en el logo, guirnaldas de luces
+     en la mesa y sobre cada sección, nieve leve en toda la página y Regalos en rojo. */
+  var XM_GIFT = '<svg class="xm-gift" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.6h11v7h-11zM1.5 4.1h13v2.5h-13zM8 4.1v9.5M8 4.1c-1.3 0-3.1-.4-3.1-1.6 0-.9 1-1.3 1.8-.6C7.5 2.6 8 4.1 8 4.1zm0 0c1.3 0 3.1-.4 3.1-1.6 0-.9-1-1.3-1.8-.6C8.5 2.6 8 4.1 8 4.1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  var XM_HAT = '<svg class="xm-hat" viewBox="0 0 100 76" aria-hidden="true">' +
+    '<path d="M13 56C12 31 29 7 53 7c20 0 34 15 38 39-4-2-9-2-12 1-2-10-8-18-17-20 5 8 8 19 8 29z" fill="#cc222c"/>' +
+    '<path d="M62 27c5 8 8 19 8 29H57c1-11 2-21 5-29z" fill="#a3161f"/>' +
+    '<rect x="5" y="49" width="72" height="17" rx="8.5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width="1"/>' +
+    '<circle cx="88" cy="53" r="9.5" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width="1"/></svg>';
+  function xmGarland(host, o) {
+    var NS = "http://www.w3.org/2000/svg", box = document.createElement("div"), lastW = 0;
+    box.className = "xm-lights" + (o.cls ? " " + o.cls : ""); box.setAttribute("aria-hidden", "true");
+    host.insertBefore(box, host.firstChild);
+    function draw() {
+      var W = host.clientWidth; if (!W || W === lastW) return; lastW = W;
+      var mob = W < 761, span = mob ? 132 : 236, n = Math.max(2, Math.round(W / span)), sw = W / n;
+      var y0 = 4, sag = mob ? o.sagM : o.sag, per = Math.max(3, Math.round(sw / (mob ? 28 : 34))), k, j, c = 0;
+      box.innerHTML = "";
+      var svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"), d = "M0," + y0;
+      for (k = 0; k < n; k++) d += " Q" + ((k + .5) * sw).toFixed(1) + "," + (y0 + 2 * sag) + " " + ((k + 1) * sw).toFixed(1) + "," + y0;
+      path.setAttribute("d", d); svg.appendChild(path); box.appendChild(svg);
+      var sets = [0, 1, 2].map(function () { var e = document.createElement("div"); e.className = "xm-set"; box.appendChild(e); return e; });
+      for (k = 0; k < n; k++) for (j = 0; j < per; j++) {
+        var t = (j + .5) / per, bl = document.createElement("span");
+        bl.className = "xm-bulb" + (c % 6 === 2 ? " xm-bulb--r" : c % 6 === 5 ? " xm-bulb--g" : "");     // blancas cálidas, con una roja y una verde cada seis
+        bl.style.left = ((k + t) * sw).toFixed(1) + "px";
+        bl.style.top = (y0 + 4 * sag * t * (1 - t) + 3).toFixed(1) + "px";
+        sets[(c * 2 + (k % 2)) % 3].appendChild(bl); c++;
+      }
+    }
+    draw();
+    return draw;
+  }
+  function initXmas() {
+    if (document.documentElement.getAttribute("data-season") !== "navidad") return;
+    var stage = $("[data-stage]");
+    if (!stage || document.querySelector(".xm-lights")) return;
+
+    // gorrito sobre la tapa del frasco del logo (encabezado, pie y tarjeta de Instagram)
+    [].forEach.call(document.querySelectorAll(".logo__mark, .ig__av svg"), function (m) {
+      var w = document.createElement("span"); w.className = "xm-wrap";
+      m.parentNode.insertBefore(w, m); w.appendChild(m); w.insertAdjacentHTML("beforeend", XM_HAT);
+    });
+    [].forEach.call(document.querySelectorAll('.world--gift, .nav a[data-world-link="regalos"], .chip[data-filter="s:1"]'), function (el) {
+      if (!el.querySelector(".xm-gift")) el.insertAdjacentHTML("afterbegin", XM_GIFT);
+    });
+
+    // guirnaldas: una en el muro de la mesa y una colgando del borde de cada sección
+    var draws = [xmGarland(stage, { sag: 44, sagM: 13 })];
+    [].forEach.call(document.querySelectorAll("#inspiraciones, #catalogo, #tienda, .footer"), function (sec) {
+      sec.classList.add("xm-host");
+      draws.push(xmGarland(sec, { cls: "xm-lights--sec", sag: sec.classList.contains("footer") ? 13 : 30, sagM: 12 }));
+    });
+    var rt = 0;
+    window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { draws.forEach(function (d) { d(); }); }, 180); });
+
+    // nieve: pocos copos, lentos, sobre toda la página; se va en la vista de cerca
+    var snow = document.createElement("div");
+    snow.className = "xm-snow"; snow.setAttribute("aria-hidden", "true");
+    var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var count = window.innerWidth < 761 ? 18 : 40, i;
+    for (i = 0; i < count; i++) {
+      var f = document.createElement("i"), sz = 1.6 + rnd() * 2.6, dur = 11 + rnd() * 13;
+      f.style.cssText = "left:" + (rnd() * 100).toFixed(2) + "%;width:" + sz.toFixed(1) + "px;height:" + sz.toFixed(1) + "px;opacity:" + (.2 + rnd() * .42).toFixed(2) +
+        ";animation-duration:" + dur.toFixed(1) + "s;animation-delay:-" + (rnd() * dur).toFixed(1) + "s;--dx:" + ((rnd() - .5) * 110).toFixed(0) + "px" + (sz > 3.4 ? ";filter:blur(1px)" : "");
+      snow.appendChild(f);
+    }
+    document.body.appendChild(snow);
+    if ("MutationObserver" in window) {
+      new MutationObserver(function () { snow.classList.toggle("is-quiet", stage.classList.contains("is-focus")); }).observe(stage, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
   function boot() {
     safe(initTable, "table");
     safe(initFilters, "filters");
@@ -799,6 +873,7 @@
     safe(initHeader, "header");
     safe(initCart, "cart");
     safe(initReveal, "reveal");
+    safe(initXmas, "xmas");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

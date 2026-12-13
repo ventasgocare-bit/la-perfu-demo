@@ -400,7 +400,7 @@
     window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(layout, 80); });
     if (mq.addEventListener) mq.addEventListener("change", layout);
 
-    // links from other sections ("Ver" in Inspiraciones)
+    // links from other sections (catalog cards)
     document.addEventListener("click", function (e) {
       var btn = e.target.closest ? e.target.closest("[data-open]") : null;
       if (!btn) return;
@@ -576,7 +576,7 @@
     markChip("all");
   }
 
-  /* ================= Inspiraciones: inclinación 3D ================= */
+  /* ================= Utilidades del catálogo ================= */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[ch]; }); }
   function norm(s) { s = String(s).toLowerCase(); return s.normalize ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s; }
   // lo que está hoy en la página (initTable ya sacó lo que no tiene stock)
@@ -585,71 +585,6 @@
       var id = b.getAttribute("data-id"), p = P[id] || {}, im = b.querySelector("img");
       return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), set: b.getAttribute("data-set") === "1", h: parseFloat(b._h) || 1, src: im ? im.getAttribute("src") : p.img };
     }).filter(function (r) { return r.p.name; });
-  }
-
-  /* ================= Inspiraciones: se busca por la marca de referencia ================= */
-  function initDuos() {
-    var list = $("[data-duos]"), bar = $("[data-insp-bar]"), sec = $("#inspiraciones");
-    if (!list || !bar) return;
-    var all = rows().filter(function (r) { return r.p.insp; }).map(function (r) {
-      var s = r.p.insp.split(" · "); r.ref = s[0]; r.house = s[1] || ""; return r;
-    }).sort(function (x, y) { return stockN(y.p) - stockN(x.p); });
-    if (all.length < 2) {
-      if (sec) sec.hidden = true;
-      $$("a[href=\"#inspiraciones\"]").forEach(function (a) { a.hidden = true; });
-      return;
-    }
-    var by = {};
-    all.forEach(function (r) { (by[r.house] = by[r.house] || []).push(r); });
-    var houses = Object.keys(by).filter(function (k) { return k && by[k].length > 1; })
-      .sort(function (x, y) { return by[y].length - by[x].length || x.localeCompare(y); });
-    var rest = all.filter(function (r) { return houses.indexOf(r.house) < 0; });
-    var groups = [{ label: "Destacados", list: all.filter(function (r) { return r.w === "arabes" && r.p.ref; }).slice(0, 6) }]
-      .concat(houses.map(function (k) { return { label: k, list: by[k] }; }));
-    if (rest.length) groups.push({ label: "Otras marcas", list: rest });
-
-    function card(r) {
-      var p = r.p, duo = !!p.ref;
-      return '<li class="duo"><button type="button" class="duo__card" data-open="' + r.id + '" aria-label="Ver ' + esc(p.name) + ', inspirado en ' + esc(r.ref) + '">' +
-        '<span class="duo__stage"><span class="duo__scene"><span class="duo__floor"></span>' +
-        (duo ? '<figure class="duo__b duo__b--de"><img src="' + p.ref + '" alt="' + esc(r.ref + " de " + r.house) + '" decoding="async"></figure>' : "") +
-        '<figure class="duo__b duo__b--ar' + (duo ? "" : " duo__b--solo") + (r.wide ? " is-wide" : "") + '"><img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></figure></span></span>' +
-        '<span class="duo__txt"><span class="duo__ar"><small>' + esc(p.brand) + '</small>' + esc(p.name) + '</span><span class="duo__vs">inspirado en</span>' +
-        '<span class="duo__de"><small>' + esc(r.house) + '</small>' + esc(r.ref) + '</span></span>' +
-        '<span class="duo__go"><span>Ver perfume →</span><b>' + clp(p.price) + '</b></span></button></li>';
-    }
-    function show(k) {
-      list.innerHTML = groups[k].list.map(card).join("");
-      list.scrollLeft = 0;
-      $$(".chip", bar).forEach(function (x, n) { x.classList.toggle("is-active", n === k); });
-      tilt();
-    }
-    bar.innerHTML = groups.map(function (g, k) { return '<button type="button" class="chip" data-insp="' + k + '">' + esc(g.label) + '</button>'; }).join("");
-    bar.addEventListener("click", function (e) { var x = e.target.closest("[data-insp]"); if (x) show(+x.getAttribute("data-insp")); });
-
-    // la escena se inclina con el mouse; en celular, según la posición en el carrusel
-    list.addEventListener("pointermove", function (e) {
-      if (e.pointerType !== "mouse") return;
-      var cd = e.target.closest(".duo__card"); if (!cd) return;
-      var r = cd.getBoundingClientRect();
-      cd.style.setProperty("--ry", (((e.clientX - r.left) / r.width - 0.5) * 16).toFixed(2) + "deg");
-      cd.style.setProperty("--rx", (-((e.clientY - r.top) / r.height - 0.5) * 8).toFixed(2) + "deg");
-    });
-    list.addEventListener("pointerout", function (e) {
-      var cd = e.target.closest(".duo__card");
-      if (cd && !cd.contains(e.relatedTarget)) { cd.style.setProperty("--ry", "0deg"); cd.style.setProperty("--rx", "0deg"); }
-    });
-    function tilt() {
-      if (!mq.matches) return;
-      var mid = window.innerWidth / 2;
-      $$(".duo__card", list).forEach(function (cd) {
-        var r = cd.getBoundingClientRect();
-        var off = Math.max(-1, Math.min(1, (r.left + r.width / 2 - mid) / r.width));
-        cd.style.setProperty("--ry", (-off * 14).toFixed(2) + "deg");
-      });
-    }
-    list.addEventListener("scroll", tilt, { passive: true });
-    show(0);
   }
 
   /* ================= Catálogo: la misma lista de la mesa, en grilla ================= */
@@ -845,7 +780,7 @@
 
     // guirnaldas: una en el muro de la mesa y una colgando del borde de cada sección
     var draws = [xmGarland(stage, { sag: 44, sagM: 13 })];
-    [].forEach.call(document.querySelectorAll("#inspiraciones, #catalogo, #tienda, .footer"), function (sec) {
+    [].forEach.call(document.querySelectorAll("#catalogo, #tienda, .footer"), function (sec) {
       sec.classList.add("xm-host");
       draws.push(xmGarland(sec, { cls: "xm-lights--sec", sag: sec.classList.contains("footer") ? 13 : 30, sagM: 12 }));
     });
@@ -872,7 +807,6 @@
   function boot() {
     safe(initTable, "table");
     safe(initFilters, "filters");
-    safe(initDuos, "duos");
     safe(initCatalog, "catalog");
     safe(initHeader, "header");
     safe(initCart, "cart");

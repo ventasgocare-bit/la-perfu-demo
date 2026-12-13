@@ -72,10 +72,15 @@
     }
     return h - capH - 12 - under;
   }
+  // las fotos de lo que está en la mesa se piden de inmediato (Safari pide tarde las "lazy" dentro de la escena 3D)
+  function eagerVis() {
+    vis.slice(0, 24).concat(vis.slice(-6)).forEach(function (b) { var im = $("img", b); if (im && im.loading === "lazy") im.loading = "eager"; });
+  }
   function layout() {
     if (morph) endMorph();
     vis = items.filter(function (it) { return !it.classList.contains("is-off"); });
     if (!vis.length) vis = items.slice();
+    eagerVis();
     applyGeom(geomFor(vis.length));
     setCamera();
   }
@@ -330,9 +335,9 @@
     items = $$(".item", rig);
     items.forEach(function (b) { b._h = b.style.getPropertyValue("--h") || "1"; b.classList.toggle("is-off", isOut(chip, b)); });
     layout();
-    G.th = -3 * G.step;
+    G.th = -Math.min(3 * G.step, 0.75);      // giro de entrada corto (unos 40°), también con pocos frascos en la mesa
     introT0 = performance.now();
-    rotateTo(0, 2600);
+    rotateTo(0, 2400);
     pauseAuto(3200);
     requestAnimationFrame(tick);
 
@@ -510,7 +515,7 @@
       it._dl = it._p0 === 0 ? Math.min(0.14, (order++) * 0.025) : 0;   // light stagger for arrivals
       it.classList.remove("is-off"); it._hid = false; it.style.visibility = "";
     });
-    vis = next;
+    vis = next; eagerVis();
     tween = null; vel = 0; dragging = false;
     rig.classList.add("is-morph");
     var D0 = 2 * g0.R + 2.2 * g0.W, D1 = 2 * g1.R + 2.2 * g1.W, Dmax = Math.max(D0, D1);

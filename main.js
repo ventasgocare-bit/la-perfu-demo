@@ -10,6 +10,7 @@
   function safe(fn, name) { try { fn(); } catch (e) { console.warn("[laperfu] " + name, e); } }
 
   var P = (window.__BRAND__ || {}).products || {};
+  var AMB = (window.__BRAND__ || {}).scenes || {};   // ambiente de la vista de cerca, por perfume
   var mq = window.matchMedia("(max-width: 760px)");
   var stage, scene, rig, table, tableLight, items = [], vis = [];
   var mode = "overview";       // overview | focus
@@ -108,6 +109,8 @@
     var dz = G.persp * (1 - 1 / s);
     var yb = mob ? yb0 : h * 0.5 + Hs / 2 + 6;           // where the bottle base should land on screen
     var fy = G.eye + (yb - G.eye) / s - G.floor;
+    var hh = Math.max(0.7, Math.min(1, cur ? parseFloat(cur._h) || 1 : 1));
+    ambGeom(yb, Hs * hh, G.H * hh);
     rig.style.transform = "translate3d(0," + fy.toFixed(1) + "px," + dz.toFixed(1) + "px)";
   }
 
@@ -265,10 +268,12 @@
     var box = k === "caja";
     im.src = box ? p.box : p.img;
     cur.classList.toggle("is-box", box);
+    stage.classList.toggle("is-boxview", box);
     cur.style.setProperty("--h", box ? (p.boxH || 0.92) : cur._h);
   }
   function resetView() {
     var it = viewItem; viewItem = null;
+    stage.classList.remove("is-boxview");
     if (!it) return;
     var p = P[it.getAttribute("data-id")];
     if (p) $("img", it).src = p.img;
@@ -284,9 +289,11 @@
     fill();
     rotateTo(targetFor(it), 1100);
     setCamera();
+    ambSet(it, false);
   }
   function closeFocus() {
     mode = "overview"; cur = null;
+    ambSet(null, false);
     resetView();
     stage.classList.remove("is-focus");
     setCamera();
@@ -296,7 +303,7 @@
     if (morph) endMorph();
     if (mode === "focus") {
       var k = (vis.indexOf(cur) + dir + vis.length) % vis.length;
-      cur = vis[k]; fill();
+      cur = vis[k]; fill(); ambSet(cur, true);
       var base = tween ? tween.to : G.th;
       rotateTo(base + wrapS(k * G.step - base, span()), 900);
     } else {
@@ -342,7 +349,7 @@
     rig.addEventListener("click", function (e) {
       var it = e.target.closest(".item"); if (!it || moved) return;
       if (it.classList.contains("is-off")) return;
-      if (mode === "focus") { if (it !== cur) { cur = it; fill(); rotateTo(targetFor(it), 900); } return; }
+      if (mode === "focus") { if (it !== cur) { cur = it; fill(); ambSet(cur, true); rotateTo(targetFor(it), 900); } return; }
       openFocus(it);
     });
     $("[data-cap-go]").addEventListener("click", function () { if (front) openFocus(front); });
@@ -760,6 +767,90 @@
     draw();
     return draw;
   }
+  /* ================= Ambiente por perfume (prueba con 3): notas flotando, humo de color y nube al cambiar =================
+     Los datos van en lib/manifest.js (scenes). Un perfume sin escena se ve igual que antes. */
+  // puestos alrededor del frasco: x desde el centro e y desde la base, en alturas de frasco; s = ancho; z 0 = detrás del frasco
+  var AMB_SLOTS = [
+    { x: -0.41, y: 0.80, s: 0.28, r: -14, z: 0 }, { x: 0.43, y: 0.73, s: 0.27, r: 12, z: 1 },
+    { x: -0.38, y: 0.40, s: 0.24, r: 8, z: 1 },   { x: 0.52, y: 0.42, s: 0.21, r: -10, z: 0 },
+    { x: -0.52, y: 0.10, s: 0.22, r: -6, z: 1 },  { x: 0.39, y: 0.11, s: 0.24, r: 16, z: 1 }
+  ];
+  var AMB_SLOTS_M = [
+    { x: -0.38, y: 0.88, s: 0.24, r: -14, z: 0 }, { x: 0.40, y: 0.80, s: 0.24, r: 12, z: 1 },
+    { x: -0.42, y: 0.48, s: 0.20, r: 8, z: 1 },   { x: 0.45, y: 0.46, s: 0.18, r: -10, z: 0 },
+    { x: -0.38, y: 0.15, s: 0.19, r: -6, z: 1 },  { x: 0.38, y: 0.15, s: 0.20, r: 16, z: 1 }
+  ];
+  var amb = null;
+  function initAmb() {
+    var ui = $("[data-focus-ui]");
+    if (!stage || !rig || !ui || !stage.classList.contains("is-3d") || !Object.keys(AMB).length) return;
+    var mk = function (c) { var d = document.createElement("div"); d.className = c; d.setAttribute("aria-hidden", "true"); return d; };
+    amb = { back: mk("amb amb--back"), front: mk("amb amb--front"), cloud: mk("amb-cloud"), sc: null, t: 0, bh: 400 };
+    amb.back.innerHTML = '<div class="amb__glow"></div><div class="amb__smoke"></div>';
+    rig.insertBefore(amb.back, tableLight ? tableLight.nextSibling : rig.firstChild);   // dentro de la escena 3D: parado sobre la mesa, justo detrás del frasco del frente
+    stage.insertBefore(amb.cloud, ui);            // delante de los frascos, detrás de los textos
+    ui.insertBefore(amb.front, ui.firstChild);    // delante del frasco, detrás de los textos
+    amb.cloud.addEventListener("animationend", function () { amb.cloud.classList.remove("is-puff"); });
+    // el mouse mueve apenas las notas (solo computador)
+    var raf = 0, mx = 0, my = 0;
+    stage.addEventListener("pointermove", function (e) {
+      if (!amb.sc || e.pointerType !== "mouse") return;
+      mx = (e.clientX / stage.clientWidth - 0.5) * -2; my = (e.clientY / stage.clientHeight - 0.5) * -2;
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0;
+        [amb.back, amb.front].forEach(function (l) { l.style.setProperty("--px", mx.toFixed(3)); l.style.setProperty("--py", my.toFixed(3)); });
+      });
+    });
+    // las imágenes se piden después de cargar la página, para que la primera vez no aparezcan a medias
+    setTimeout(function () {
+      var seen = {};
+      ["assets/img/fx-humo.webp", "assets/img/fx-nube.webp"].concat(Object.keys(AMB).reduce(function (a, k) {
+        return a.concat((AMB[k].notes || []).map(function (n) { return "assets/img/n-" + n + ".webp"; }));
+      }, [])).forEach(function (u) { if (!seen[u]) { seen[u] = 1; new Image().src = u; } });
+    }, 2500);
+  }
+  // dónde está el frasco (lo avisa la cámara): base y alto en pantalla, y alto en medidas de la mesa (para la capa de atrás)
+  function ambGeom(yb, bh, rbh) {
+    if (!amb) return;
+    amb.bh = bh;
+    [amb.front, amb.cloud].forEach(function (l) {
+      l.style.setProperty("--amb-by", Math.round(yb) + "px"); l.style.setProperty("--amb-bh", Math.round(bh) + "px");
+    });
+    amb.back.style.setProperty("--amb-bh", Math.round(rbh) + "px");
+  }
+  // cambia el ambiente al del perfume "it" (o lo quita); puff = con nube de humo (al pasar de un perfume a otro)
+  function ambSet(it, puff) {
+    if (!amb) return;
+    var sc = it ? AMB[it.getAttribute("data-id")] || null : null, was = amb.sc;
+    if (!sc && !was) return;
+    clearTimeout(amb.t);
+    stage.classList.remove("is-amb-in");                       // lo anterior se retira
+    if (puff) {
+      amb.cloud.style.setProperty("--amb-c", (sc || was).color);
+      amb.cloud.classList.remove("is-puff"); void amb.cloud.offsetWidth; amb.cloud.classList.add("is-puff");
+    }
+    amb.sc = sc;
+    amb.t = setTimeout(function () { ambBuild(sc); }, puff ? 340 : was ? 260 : 600);
+  }
+  function ambBuild(sc) {
+    $$(".amb__i", amb.back).concat($$(".amb__i", amb.front)).forEach(function (n) { n.parentNode.removeChild(n); });
+    stage.classList.toggle("is-amb", !!sc);
+    if (!sc) return;
+    amb.back.style.setProperty("--amb-c", sc.color);
+    var slots = mq.matches ? AMB_SLOTS_M : AMB_SLOTS, lim = (stage.clientWidth / 2 - 6) / amb.bh;
+    (sc.notes || []).forEach(function (n, i) {
+      var s = slots[i]; if (!s) return;
+      var x = Math.max(-(lim - s.s / 2), Math.min(lim - s.s / 2, s.x * (sc.spread || 1)));   // nunca fuera de la pantalla
+      var d = document.createElement("div"); d.className = "amb__i";
+      d.style.cssText = "--x:" + x.toFixed(3) + ";--y:" + s.y + ";--s:" + s.s + ";--r:" + s.r + "deg;--k:" + (s.z ? 16 : 7) +
+        ";--dl:" + (i * 70) + "ms;--d:" + (5.5 + (i % 3) * 1.3) + "s;--o:-" + (i * 1.7).toFixed(1) + "s";
+      d.innerHTML = '<span class="amb__p"><img src="assets/img/n-' + n + '.webp" alt="" decoding="async"></span>';
+      (s.z ? amb.front : amb.back).appendChild(d);
+    });
+    setTimeout(function () { if (amb.sc === sc) stage.classList.add("is-amb-in"); }, 40);
+  }
+
   function initXmas() {
     if (document.documentElement.getAttribute("data-season") !== "navidad") return;
     var stage = $("[data-stage]");
@@ -806,6 +897,7 @@
 
   function boot() {
     safe(initTable, "table");
+    safe(initAmb, "amb");
     safe(initFilters, "filters");
     safe(initCatalog, "catalog");
     safe(initHeader, "header");

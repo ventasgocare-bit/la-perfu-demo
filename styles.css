@@ -619,3 +619,57 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .nav { justify-content: center; gap: clamp(7px, 1.2vw, 24px); }
   .nav a { font-size: 12.5px; }
 }
+
+/* ================= Ambiente por perfume (prueba con 3): notas flotando, humo de color y nube al cambiar =================
+   Lo arma initAmb() en main.js con los datos de lib/manifest.js (scenes). --amb-by = base del frasco, --amb-bh = su alto. */
+.amb { position: absolute; left: 50%; top: var(--amb-by, 70%); width: 0; height: 0; pointer-events: none; }
+.stage.is-3d .rig > .amb--back { top: 0; left: 0; transform: translateZ(-34px); }   /* detrás del frasco del frente, delante de los vecinos */
+.stage:not(.is-amb) .amb--back { visibility: hidden; }
+.stage.is-focus .focus-ui > .amb { pointer-events: none; }
+.stage.is-boxview .focus-ui > .amb { opacity: 0; transition-delay: 0s; }
+.amb__glow, .amb__smoke { position: absolute; opacity: 0; transition: opacity .3s var(--ease-out); }
+.amb__glow {
+  left: calc(var(--amb-bh, 400px) * -0.95); bottom: 0; width: calc(var(--amb-bh, 400px) * 1.9); height: calc(var(--amb-bh, 400px) * 1.4);
+  background: radial-gradient(closest-side, var(--amb-c, #fff), transparent);
+}
+.amb__smoke {
+  left: calc(var(--amb-bh, 400px) * -1.35); bottom: calc(var(--amb-bh, 400px) * -0.1); width: calc(var(--amb-bh, 400px) * 2.7); height: calc(var(--amb-bh, 400px) * 1.5);
+  background: var(--amb-c, #fff);
+  -webkit-mask: url("assets/img/fx-humo.webp") center / 100% 100% no-repeat; mask: url("assets/img/fx-humo.webp") center / 100% 100% no-repeat;
+}
+.stage.is-amb .amb__smoke { animation: amb-drift 18s ease-in-out infinite alternate; }
+.stage.is-amb-in .amb__glow { opacity: .3; transition-duration: 1.2s; }
+.stage.is-amb-in .amb__smoke { opacity: .72; transition-duration: 1.2s; }
+@keyframes amb-drift { from { transform: translate3d(-3%, 1%, 0) scale(1); } to { transform: translate3d(3%, -2%, 0) scale(1.08); } }
+
+/* cada nota: puesto fijo alrededor del frasco, se mueve apenas con el mouse y flota sola */
+.amb__i {
+  position: absolute; left: calc(var(--amb-bh, 400px) * var(--x)); bottom: calc(var(--amb-bh, 400px) * var(--y)); width: calc(var(--amb-bh, 400px) * var(--s));
+  transform: translate(-50%, 50%) translate3d(calc(var(--px, 0) * var(--k) * 1px), calc(var(--py, 0) * var(--k) * 1px), 0);
+  transition: transform .7s var(--ease-out);
+}
+.amb__p { display: block; opacity: 0; transform: translate(calc(var(--x) * -170%), 26%) scale(.35); transition: opacity .22s, transform .22s; }
+.stage.is-amb-in .amb__p { opacity: 1; transform: none; transition: opacity .45s var(--ease-out) var(--dl), transform .95s cubic-bezier(.2, .9, .25, 1.12) var(--dl); }
+.amb__i img { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .5)); animation: amb-float var(--d) ease-in-out var(--o) infinite alternate; }
+.amb--back .amb__i img { filter: blur(1.4px) brightness(.85); }
+@keyframes amb-float { from { transform: translate3d(0, -7%, 0) rotate(calc(var(--r) - 4deg)); } to { transform: translate3d(0, 7%, 0) rotate(calc(var(--r) + 4deg)); } }
+
+/* nube que tapa el cambio de un perfume a otro */
+.amb-cloud {
+  position: absolute; z-index: 5; left: 50%; top: calc(var(--amb-by, 70%) - var(--amb-bh, 400px) * .52); width: calc(var(--amb-bh, 400px) * 2.5); aspect-ratio: 1200 / 670;
+  opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(.3);
+  background: radial-gradient(closest-side, #fff 12%, var(--amb-c, #e9e2d6) 96%);
+  -webkit-mask: url("assets/img/fx-nube.webp") center / 100% 100% no-repeat; mask: url("assets/img/fx-nube.webp") center / 100% 100% no-repeat;
+}
+.amb-cloud.is-puff { animation: amb-puff 1.05s cubic-bezier(.25, .6, .3, 1) both; }
+@keyframes amb-puff {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-8deg); }
+  28% { opacity: .96; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+  55% { opacity: .9; transform: translate(-50%, -50%) scale(1.22) rotate(2deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75) rotate(8deg); }
+}
+@media (max-width: 760px) {
+  .amb__i img { filter: none; }
+  .amb--back .amb__i img { filter: brightness(.85); }
+  .amb-cloud { width: calc(var(--amb-bh, 300px) * 2.2); }
+}

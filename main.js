@@ -29,6 +29,7 @@
   // table state
   var G = { n: 1, step: 1, th: 0, off: 0, R: 600, W: 260, H: 420, floor: 500, eye: 0, persp: 1600 };
   var tween = null, vel = 0, dragging = false, auto = true, idleTimer = null, intro = 0, introT0 = 0;
+  var handsOff = true, autoTurn = 0;      // la mesa pasa sola de Marcas a Árabes si nadie ha tocado nada
   // The stone disc is drawn no larger than this (CSS px) and scaled up with transform.
   // With 37+ bottles the real disc is over 5.000 px wide and the browser started dropping parts of the bottles.
   var TMAX = Math.round(4096 / Math.min(window.devicePixelRatio || 1, 3)), tdCss = 1600;
@@ -160,6 +161,10 @@
       if (Math.abs(vel) <= 0.00003) { vel = 0; snap(); }
     } else if (auto && mode === "overview" && !document.hidden) {
       G.th += (G.step / 5200) * dt;    // one bottle every ~5 s
+      if (handsOff && world === "marcas") {
+        autoTurn += (G.step / 5200) * dt;
+        if (autoTurn >= vis.length * G.step && window.scrollY < 40) { handsOff = false; setWorld("arabes"); }
+      }
     }
     render();
     var f = mode === "focus" ? cur : frontItem();
@@ -330,9 +335,20 @@
     items = $$(".item", rig);
     items.forEach(function (b) { b._h = b.style.getPropertyValue("--h") || "1"; b.classList.toggle("is-off", isOut(chip, b)); });
     layout();
-    G.th = 0;
+    G.th = -3 * G.step;
     introT0 = performance.now();
+    rotateTo(0, 2600);
+    pauseAuto(3200);
     requestAnimationFrame(tick);
+
+    // bajar por la página cierra la vitrina (al volver arriba está la mesa)
+    window.addEventListener("scroll", function () {
+      if (mode === "focus" && stage.getBoundingClientRect().bottom < stage.clientHeight * 0.55) closeFocus();
+    }, { passive: true });
+    // si nadie ha tocado nada, después de una vuelta completa de las marcas la mesa pasa sola a los árabes
+    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
+      window.addEventListener(ev, function () { handsOff = false; }, { passive: true });
+    });
 
     // the stage must never scroll internally (focus/scrollIntoView would misalign the camera)
     stage.addEventListener("scroll", function () { stage.scrollLeft = 0; stage.scrollTop = 0; });
@@ -465,11 +481,6 @@
   }
   function setWorld(w) {
     if (!WORLDS[w]) return;
-    if (mode === "focus" && amb) {      // en la vitrina: pasa al primer perfume de ese mundo
-      var first = items.filter(function (b) { return worldsOf(b).indexOf(w) >= 0; })[0];
-      if (first) { lastAct = performance.now(); goTo(first, w); }
-      return;
-    }
     if (mode === "focus") closeFocus();
     if (w === world && chip === "all" && !morph) return;
     world = w;
@@ -764,8 +775,7 @@
   /* ================= Vitrina: un perfume a la vez, con su ambiente =================
      La portada muestra un solo perfume: humo de su color en todo el fondo y sus notas flotando alrededor.
      Para pasar a otro, una neblina cubre la pantalla y el cambio ocurre tapado (como una vitrina que se renueva).
-     Pasa sola cada pocos segundos: primero las marcas, después los árabes, después minis y desodorantes.
-     La mesa sigue estando detrás de "Ver todos en la mesa".
+     Se abre al pinchar un frasco de la mesa. Las flechas siguen el orden: marcas, árabes, minis y desodorantes.
      Datos: lib/manifest.js (scenes). Sin máscaras ni filtros CSS: el humo se tiñe en un canvas (en Safari lo otro se traba). */
   // puestos alrededor del frasco: x desde el centro e y desde la base, en alturas de frasco; s = ancho; z 0 = detrás del frasco
   var AMB_SLOTS = [
@@ -780,7 +790,7 @@
   ];
   var SEQ = ["marcas", "arabes", "formatos"];      // orden en que pasa la vitrina
   var AMB_DEF = "#b58a5a";                         // color del humo cuando el perfume no tiene uno propio
-  var FOG_PEAK = 430, AUTO_MS = 6500;              // ms hasta que la neblina tapa todo; cada cuánto pasa sola
+  var FOG_PEAK = 430;                              // ms hasta que la neblina tapa todo
   var amb = null, swapTo = null, swapWorld = null, swapT = 0, fogT0 = -1e9, lastAct = 0, seqCache = null;
 
   function ambRgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
@@ -1009,30 +1019,6 @@
     setTimeout(function () { amb.ui.classList.remove("is-fogging"); }, 200);
     ambWarm();
   }
-  // la página abre en la vitrina y pasa sola mientras nadie la esté usando
-  function initVitrina() {
-    if (!amb || !vis.length) return;
-    rig.style.transition = "none";
-    openFocus(vis[0]);
-    void rig.offsetWidth; rig.style.transition = "";
-    var hover = false;
-    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (ev) {
-      window.addEventListener(ev, function () { lastAct = performance.now(); }, { passive: true });
-    });
-    $$(".fx-info, .fx-buy, .fx-views").forEach(function (el) {
-      el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
-      el.addEventListener("pointerleave", function () { hover = false; });
-    });
-    setInterval(function () {
-      if (mode !== "focus" || document.hidden || swapTo || hover) return;
-      if (performance.now() - lastAct < 9000) return;
-      if (stage.getBoundingClientRect().bottom < stage.clientHeight * 0.6) return;
-      var cart = $("[data-cart]");
-      if (stage.classList.contains("is-boxview") || (cart && cart.classList.contains("is-open"))) return;
-      goTo(neighbour(1));
-    }, AUTO_MS);
-  }
-
   function initXmas() {
     if (document.documentElement.getAttribute("data-season") !== "navidad") return;
     var stage = $("[data-stage]");
@@ -1080,7 +1066,6 @@
   function boot() {
     safe(initTable, "table");
     safe(initAmb, "amb");
-    safe(initVitrina, "vitrina");
     safe(initFilters, "filters");
     safe(initCatalog, "catalog");
     safe(initHeader, "header");

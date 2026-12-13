@@ -70,7 +70,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   background:
     radial-gradient(ellipse 70% 60% at 50% 38%, rgba(12, 11, 10, .25), rgba(12, 11, 10, .88) 75%),
     linear-gradient(rgba(12, 11, 10, .55), rgba(12, 11, 10, .55)),
-    #0f0d0b url("assets/img/piedra.webp?v=20261209c") center / 1400px auto;
+    #0f0d0b url("assets/img/piedra.webp") center / 1400px auto;
   touch-action: pan-y;
 }
 /* soft light on the wall behind the front bottle */
@@ -129,7 +129,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .stage.is-3d .table {
   background:
     radial-gradient(circle, rgba(10, 9, 8, .25) 0%, rgba(10, 9, 8, .55) 66%, rgba(10, 9, 8, .9) 70.6%, transparent 71%),
-    url("assets/img/piedra.webp?v=20261209c") center / 55% auto;
+    url("assets/img/piedra.webp") center / 55% auto;
   -webkit-mask: radial-gradient(circle, #000 70.6%, transparent 71%);
   mask: radial-gradient(circle, #000 70.6%, transparent 71%);
   opacity: .92;
@@ -710,3 +710,6 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 @media (max-width: 760px) {
   .amb__mist { opacity: 0 !important; animation: none !important; }
 }
+
+/* fotos de la mesa que todavía no se piden (data-src): sin texto alternativo a la vista */
+.item img:not([src]) { visibility: hidden; }

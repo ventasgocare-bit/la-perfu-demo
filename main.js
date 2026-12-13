@@ -73,8 +73,23 @@
     return h - capH - 12 - under;
   }
   // las fotos de lo que está en la mesa se piden de inmediato (Safari pide tarde las "lazy" dentro de la escena 3D)
+  // pide la foto de un frasco: en el html las que no son del mundo de apertura vienen en data-src
+  function need(im) {
+    if (!im) return;
+    var s = im.getAttribute("data-src");
+    if (s) { im.removeAttribute("data-src"); im.src = s; }
+    if (im.loading === "lazy") im.loading = "eager";
+  }
+  var needT = 0;
+  // lo que entra a la mesa se pide al tiro (los 24 primeros y los 6 últimos); el resto del mundo, de a poco
   function eagerVis() {
-    vis.slice(0, 24).concat(vis.slice(-6)).forEach(function (b) { var im = $("img", b); if (im && im.loading === "lazy") im.loading = "eager"; });
+    var rest = [];
+    vis.forEach(function (b, i) { if (i < 24 || i >= vis.length - 6) need($("img", b)); else rest.push(b); });
+    clearTimeout(needT);
+    (function more() {
+      if (!rest.length) return;
+      needT = setTimeout(function () { rest.splice(0, 8).forEach(function (b) { need($("img", b)); }); more(); }, 350);
+    })();
   }
   function layout() {
     if (morph) endMorph();
@@ -219,6 +234,7 @@
     var p = P[cur.getAttribute("data-id")];
     if (!p) return;
     if (viewItem && viewItem !== cur) resetView();
+    need($("img", cur));
     $("[data-fx-brand]").textContent = p.brand + (p.gender ? " · " + p.gender : "");
     var nm = $("[data-fx-name]"); nm.textContent = p.name; nm.classList.toggle("is-long", p.name.length > 16);
     $("[data-fx-format]").textContent = p.inv ? p.size : "";
@@ -290,6 +306,7 @@
     if (morph) endMorph();
     if (it.classList.contains("is-off") || vis.indexOf(it) < 0) showOnTable(it);   // the bottle must be on the table
     cur = it; mode = "focus"; auto = false; clearTimeout(idleTimer);
+    need($("img", it));
     stage.classList.add("is-focus");
     fill();
     rotateTo(targetFor(it), 1100);
@@ -591,7 +608,7 @@
   function rows() {
     return items.map(function (b) {
       var id = b.getAttribute("data-id"), p = P[id] || {}, im = b.querySelector("img");
-      return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), set: b.getAttribute("data-set") === "1", h: parseFloat(b._h) || 1, src: im ? im.getAttribute("src") : p.img };
+      return { id: id, p: p, w: worldsOf(b)[0], wide: b.classList.contains("item--wide"), set: b.getAttribute("data-set") === "1", h: parseFloat(b._h) || 1, src: im ? (im.getAttribute("data-src") || im.getAttribute("src")) : p.img };
     }).filter(function (r) { return r.p.name; });
   }
 
@@ -902,7 +919,7 @@
   function ambWarm() {
     [1, 2, -1].forEach(function (d) {
       var n = neighbour(d); if (!n) return;
-      var im = $("img", n); if (im && im.loading === "lazy") im.loading = "eager";
+      need($("img", n));
       ((ambScene(n) || {}).notes || []).forEach(function (x) {
         if (!x) return;
         var u = "assets/img/n-" + x + ".webp";
@@ -926,7 +943,7 @@
     ambTint();
     var slots = mq.matches ? AMB_SLOTS_M : AMB_SLOTS, lim = (stage.clientWidth / 2 - 6) / amb.bh;
     // frascos anchos y estuches: las notas se separan del centro según el ancho real de la foto
-    var im = cur ? $("img", cur) : null, half = im && im.naturalHeight ? im.naturalWidth / im.naturalHeight / 2 : 0.22;
+    var im = cur ? $("img", cur) : null, half = im && im.naturalHeight ? im.naturalWidth / im.naturalHeight / 2 : (im && +im.getAttribute("height") ? im.getAttribute("width") / im.getAttribute("height") / 2 : 0.22);
     var spread = sc.spread || Math.max(1, (half + 0.16) / 0.38);
     // en computador las notas no se meten en las columnas de texto (nombre a la izquierda, precio a la derecha)
     var sr = stage.getBoundingClientRect(), cx = sr.left + stage.clientWidth / 2, cols = [];

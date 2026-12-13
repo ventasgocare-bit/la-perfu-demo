@@ -291,6 +291,7 @@
     cur.classList.toggle("is-box", box);
     stage.classList.toggle("is-boxview", box);
     cur.style.setProperty("--h", box ? (p.boxH || 0.92) : cur._h);
+    im._ambRe = 0; ambRe(im);          // las mismas notas, acomodadas a la foto que se ve
   }
   function resetView() {
     var it = viewItem; viewItem = null;
@@ -887,7 +888,7 @@
   // dónde está el frasco (lo avisa la cámara): base y alto en pantalla, alto en medidas de la mesa y escala de la cámara
   function ambGeom(yb, bh, rbh, s) {
     if (!amb) return;
-    amb.bh = bh; amb.by = yb;
+    amb.bh = bh; amb.by = yb; amb.rbh = rbh;
     var w = stage.clientWidth, h = stage.clientHeight;
     [amb.front, amb.fog].forEach(function (l) {
       l.style.setProperty("--amb-by", Math.round(yb) + "px"); l.style.setProperty("--amb-bh", Math.round(bh) + "px");
@@ -943,7 +944,10 @@
     ambTint();
     var slots = mq.matches ? AMB_SLOTS_M : AMB_SLOTS, lim = (stage.clientWidth / 2 - 6) / amb.bh;
     // frascos anchos y estuches: las notas se separan del centro según el ancho real de la foto
-    var im = cur ? $("img", cur) : null, half = im && im.naturalHeight ? im.naturalWidth / im.naturalHeight / 2 : (im && +im.getAttribute("height") ? im.getAttribute("width") / im.getAttribute("height") / 2 : 0.22);
+    var im = cur ? $("img", cur) : null, ready = im && im.complete && im.naturalWidth > 0;
+    var half = ready && amb.rbh && im.offsetWidth ? im.offsetWidth / 2 / amb.rbh :
+      (im && +im.getAttribute("height") ? im.getAttribute("width") / im.getAttribute("height") / 2 : 0.22);
+    if (im && !ready) ambRe(im);
     var spread = sc.spread || Math.max(1, (half + 0.16) / 0.38);
     // en computador las notas no se meten en las columnas de texto (nombre a la izquierda, precio a la derecha)
     var sr = stage.getBoundingClientRect(), cx = sr.left + stage.clientWidth / 2, cols = [];
@@ -957,6 +961,14 @@
     } else {
       var vw = $(".fx-views", amb.ui); if (vw && !vw.hidden && vw.offsetWidth) cols.push(vw.getBoundingClientRect());
     }
+    var up = [];                       // celular: notas que no caben al lado de un frasco ancho
+    var put = function (n, i, x, y, sz, r, z) {
+      var d = document.createElement("div"); d.className = "amb__i";
+      d.style.cssText = "--x:" + x.toFixed(3) + ";--y:" + y.toFixed(3) + ";--s:" + sz + ";--r:" + r + "deg;--k:" + (z ? 16 : 7) +
+        ";--dl:" + (i * 85) + "ms;--d:" + (5.5 + (i % 3) * 1.3) + "s;--o:-" + (i * 1.7).toFixed(1) + "s";
+      d.innerHTML = '<span class="amb__p"><img src="assets/img/n-' + n + '.webp" alt="" decoding="async"></span>';
+      if (z) amb.front.appendChild(d); else amb.back.insertBefore(d, amb.haze);
+    };
     (sc.notes || []).forEach(function (n, i) {
       var s = slots[i]; if (!s || !n) return;
       var x = Math.max(-(lim - s.s / 2), Math.min(lim - s.s / 2, s.x * spread));   // nunca fuera de la pantalla
@@ -967,15 +979,52 @@
         else x = Math.min(x, (r.left - 12 - cx) / amb.bh - s.s / 2);
       });
       var z = s.z && Math.abs(x) < half + s.s * 0.3 ? 0 : s.z;                      // si no cabe al lado, asoma por detrás: nunca tapa el producto
-      if (!z && Math.abs(x) + s.s / 2 - half < s.s * 0.4) return;                   // y si casi no se vería, no va
-      var d = document.createElement("div"); d.className = "amb__i";
-      d.style.cssText = "--x:" + x.toFixed(3) + ";--y:" + s.y + ";--s:" + s.s + ";--r:" + s.r + "deg;--k:" + (z ? 16 : 7) +
-        ";--dl:" + (i * 85) + "ms;--d:" + (5.5 + (i % 3) * 1.3) + "s;--o:-" + (i * 1.7).toFixed(1) + "s";
-      d.innerHTML = '<span class="amb__p"><img src="assets/img/n-' + n + '.webp" alt="" decoding="async"></span>';
-      if (z) amb.front.appendChild(d); else amb.back.insertBefore(d, amb.haze);
+      if (!z && Math.abs(x) + s.s / 2 - half < s.s * (mq.matches ? 0.72 : 0.4)) {   // en celular, medio escondida no sirve: va a la fila de arriba                         // y si casi no se vería, no va al lado
+        up.push({ n: n, i: i, r: s.r, x: x, s: s, side: Math.abs(x) + s.s / 2 - half >= s.s * 0.4 });
+        return;
+      }
+      put(n, i, x, s.y, s.s, s.r, z);
     });
+    // en celular van en fila sobre el frasco, sin taparlo (las principales al centro)
+    if (up.length) {
+      // alto real de la foto dentro de su puesto (las anchas no lo llenan) y espacio libre a lo ancho (sin las miniaturas de vistas)
+      var us = !mq.matches ? 0.15 : up.length > 4 ? 0.145 : 0.17, top = ready && amb.rbh && im.offsetHeight ? Math.max(0.4, Math.min(1.3, im.offsetHeight / amb.rbh)) : 1;
+      var uy = top + us * 0.5 + 0.03, x0 = -(lim - us / 2), x1 = lim - us / 2;
+      var uTop = sr.top + amb.by - (uy + 0.05 + us * 0.5) * amb.bh, uBot = sr.top + amb.by - (uy - us * 0.5) * amb.bh;
+      var bk = $(".fx-back", amb.ui), obs = cols.slice();
+      if (bk && bk.offsetWidth) obs.push(bk.getBoundingClientRect());
+      obs.forEach(function (r) {
+        if (uBot < r.top || uTop > r.bottom) return;
+        if (r.left > cx) x1 = Math.min(x1, (r.left - 10 - cx) / amb.bh - us / 2); else x0 = Math.max(x0, (r.right + 10 - cx) / amb.bh + us / 2);
+      });
+      var fit = Math.max(1, Math.floor((x1 - x0) / (us * 0.95)) + 1);
+      if (up.length > fit) {                                 // si no caben todas en la fila, las demás asoman por el costado, detrás del frasco
+        up.slice(0, up.length - fit).forEach(function (u) { if (u.side) put(u.n, u.i, u.x, u.s.y, u.s.s, u.r, 0); });
+        up = up.slice(-fit);
+      }
+      var gap = up.length > 1 ? Math.min(0.26, (x1 - x0) / (up.length - 1)) : 0, mid = Math.max(x0 + gap * (up.length - 1) / 2, Math.min(x1 - gap * (up.length - 1) / 2, 0));
+      up.forEach(function (u, k) {
+        put(u.n, u.i, mid + (k - (up.length - 1) / 2) * gap, uy + (k % 2 ? 0.05 : 0), us, u.r, 1);
+      });
+    }
+    // la foto puede cambiar de tamaño un instante después (al quedar al frente): si cambió, se acomodan de nuevo antes de mostrarse
+    var mw = im ? im.offsetWidth : 0, mh = im ? im.offsetHeight : 0;
+    clearTimeout(amb.tM);
+    amb.tM = setTimeout(function () {
+      if (amb.sc !== sc || mode !== "focus" || !cur || !im || $("img", cur) !== im) return;
+      if (Math.abs(im.offsetWidth - mw) > 2 || Math.abs(im.offsetHeight - mh) > 2) ambBuild(sc, 40);
+    }, Math.max(34, (wait || 60) - 50));
     clearTimeout(amb.tIn);
     amb.tIn = setTimeout(function () { if (amb.sc === sc) { amb.back.classList.add("is-in"); amb.front.classList.add("is-in"); } }, wait || 60);
+  }
+  function ambRe(im) {
+    if (!amb || !amb.sc || !im) return;
+    var sc = amb.sc;
+    var go = function () { im._ambRe = 0; if (mode === "focus" && cur && $("img", cur) === im && amb.sc === sc) ambBuild(sc, 40); };
+    if (im._ambRe) return;
+    im._ambRe = 1;
+    if (im.complete && im.naturalWidth > 0) setTimeout(go, 60);
+    else { im.addEventListener("load", function () { setTimeout(go, 30); }, { once: true }); im.addEventListener("error", function () { im._ambRe = 0; }, { once: true }); }
   }
   function ambFog(soft) {
     var f = amb.fog;

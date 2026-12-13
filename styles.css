@@ -625,7 +625,6 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
    --amb-by = base del frasco, --amb-bh = su alto. Sin máscaras ni filtros: solo transform y opacity (que no se trabe en Safari). */
 .amb { position: absolute; left: 50%; top: var(--amb-by, 70%); width: 0; height: 0; pointer-events: none; }
 .stage.is-focus .focus-ui > .amb { pointer-events: none; }
-.stage.is-boxview .amb--front .amb__i { opacity: 0; transition: opacity .25s; }
 
 /* capa de atrás: dentro de la escena 3D, de pie sobre la mesa justo detrás del frasco. Ocupa todo el fondo */
 .stage.is-3d .rig > .amb--back { top: 0; left: 0; transform: translateZ(-34px); visibility: hidden; }

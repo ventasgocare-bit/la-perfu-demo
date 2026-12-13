@@ -29,7 +29,6 @@
   // table state
   var G = { n: 1, step: 1, th: 0, off: 0, R: 600, W: 260, H: 420, floor: 500, eye: 0, persp: 1600 };
   var tween = null, vel = 0, dragging = false, auto = true, idleTimer = null, intro = 0, introT0 = 0;
-  var handsOff = true, autoTurn = 0;      // la mesa pasa sola de Marcas a Árabes si nadie ha tocado nada
   // The stone disc is drawn no larger than this (CSS px) and scaled up with transform.
   // With 37+ bottles the real disc is over 5.000 px wide and the browser started dropping parts of the bottles.
   var TMAX = Math.round(4096 / Math.min(window.devicePixelRatio || 1, 3)), tdCss = 1600;
@@ -161,10 +160,6 @@
       if (Math.abs(vel) <= 0.00003) { vel = 0; snap(); }
     } else if (auto && mode === "overview" && !document.hidden) {
       G.th += (G.step / 5200) * dt;    // one bottle every ~5 s
-      if (handsOff && world === "marcas") {
-        autoTurn += (G.step / 5200) * dt;
-        if (autoTurn >= vis.length * G.step && window.scrollY < 40) { handsOff = false; setWorld("arabes"); }
-      }
     }
     render();
     var f = mode === "focus" ? cur : frontItem();
@@ -345,10 +340,6 @@
     window.addEventListener("scroll", function () {
       if (mode === "focus" && stage.getBoundingClientRect().bottom < stage.clientHeight * 0.55) closeFocus();
     }, { passive: true });
-    // si nadie ha tocado nada, después de una vuelta completa de las marcas la mesa pasa sola a los árabes
-    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
-      window.addEventListener(ev, function () { handsOff = false; }, { passive: true });
-    });
 
     // the stage must never scroll internally (focus/scrollIntoView would misalign the camera)
     stage.addEventListener("scroll", function () { stage.scrollLeft = 0; stage.scrollTop = 0; });

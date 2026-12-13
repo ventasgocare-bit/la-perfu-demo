@@ -10,7 +10,7 @@
   function safe(fn, name) { try { fn(); } catch (e) { console.warn("[laperfu] " + name, e); } }
 
   var P = (window.__BRAND__ || {}).products || {};
-  var AMB = (window.__BRAND__ || {}).scenes || {}, TINTS = (window.__BRAND__ || {}).tints || {};   // ambiente de la vista de cerca, por perfume
+  var AMB = (window.__BRAND__ || {}).scenes || {}, TINTS = (window.__BRAND__ || {}).tints || {}, NSETS = (window.__BRAND__ || {}).noteSets || {};   // ambiente de la vista de cerca, por perfume
   var mq = window.matchMedia("(max-width: 760px)");
   var stage, scene, rig, table, tableLight, items = [], vis = [];
   var mode = "overview";       // overview | focus
@@ -787,9 +787,36 @@
   function ambScene(it) {
     if (!it) return null;
     var id = it.getAttribute("data-id");
-    var sc = AMB[id] || (AMB[id] = { notes: [] });                   // sin notas: solo el humo
+    var sc = AMB[id] || (AMB[id] = { notes: ambAuto(id) });          // sin notas: solo el humo
     if (!sc.color) sc.color = TINTS[id] || AMB_DEF;
     return sc;
+  }
+  // notas de un perfume sin ambiente propio: dos ingredientes por cada una de sus familias (tags).
+  // Minis y desodorantes sin notas usan las del perfume del mismo nombre.
+  function ambAuto(id) {
+    var p = P[id]; if (!p) return [];
+    var fam = function (q) { return (q.tags || []).filter(function (t) { return NSETS[t]; }); };
+    var tags = fam(p);
+    if (!tags.length) {
+      var twin = Object.keys(P).filter(function (k) { return k !== id && P[k].name === p.name && ((AMB[k] && (AMB[k].notes || []).length) || fam(P[k]).length); })[0];
+      if (!twin) return [];
+      return AMB[twin] && (AMB[twin].notes || []).length ? AMB[twin].notes.slice() : ambAuto(twin);
+    }
+    var h = 0, i, used = {}, all = [];
+    for (i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    for (var r = 0; r < 6 && all.length < 6; r++) {
+      tags.forEach(function (t, ti) {
+        if (all.length >= 6) return;
+        var pool = NSETS[t];
+        for (var k = 0; k < pool.length; k++) {
+          var n = pool[(h + ti * 3 + r + k) % pool.length];
+          if (!used[n]) { used[n] = 1; all.push(n); return; }
+        }
+      });
+    }
+    var order = [1, 2, 5, 4, 0, 3], notes = [null, null, null, null, null, null];      // primero los puestos de adelante
+    all.forEach(function (n, k) { notes[order[k]] = n; });
+    return notes;
   }
   function seqAll() {
     if (seqCache) return seqCache;

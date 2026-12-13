@@ -10,14 +10,14 @@
   function safe(fn, name) { try { fn(); } catch (e) { console.warn("[laperfu] " + name, e); } }
 
   var P = (window.__BRAND__ || {}).products || {};
-  var AMB = (window.__BRAND__ || {}).scenes || {};   // ambiente de la vista de cerca, por perfume
+  var AMB = (window.__BRAND__ || {}).scenes || {}, TINTS = (window.__BRAND__ || {}).tints || {};   // ambiente de la vista de cerca, por perfume
   var mq = window.matchMedia("(max-width: 760px)");
   var stage, scene, rig, table, tableLight, items = [], vis = [];
   var mode = "overview";       // overview | focus
   var cur = null;              // item shown in focus mode
   var front = null;            // item currently at the front of the table
   var size = "100 ml";
-  var world = "arabes";        // mundo de la mesa: arabes | marcas | regalos
+  var world = "marcas";        // mundo: marcas | arabes | formatos | regalos. La vitrina parte por las marcas
   var chip = "all";            // filtro dentro del mundo
   var WORLDS = {
     arabes:  { eyebrow: "Perfumería árabe · Providencia", title: "Perfumes árabes <br>originales." },
@@ -110,7 +110,7 @@
     var yb = mob ? yb0 : h * 0.5 + Hs / 2 + 6;           // where the bottle base should land on screen
     var fy = G.eye + (yb - G.eye) / s - G.floor;
     var hh = Math.max(0.7, Math.min(1, cur ? parseFloat(cur._h) || 1 : 1));
-    ambGeom(yb, Hs * hh, G.H * hh);
+    ambGeom(yb, Hs * hh, G.H * hh, s);
     rig.style.transform = "translate3d(0," + fy.toFixed(1) + "px," + dz.toFixed(1) + "px)";
   }
 
@@ -131,7 +131,7 @@
       d = (Math.cos(a) + 1) / 2;
       b = (0.12 + 0.88 * Math.pow(d, 2.2)) * (0.15 + 0.85 * intro);
       var op = 1;
-      if (mode === "focus" && it !== cur) { b *= 0.55; op = Math.max(0, Math.min(1, (d - 0.62) / 0.2)); }
+      if (mode === "focus" && it !== cur) op = 0;      // vitrina: un perfume a la vez
       it.style.opacity = it.classList.contains("is-off") ? "" : (op * fade).toFixed(2);
       it.style.transform = "translate3d(" + (x - G.W / 2).toFixed(1) + "px," + (-G.H).toFixed(1) + "px," + z.toFixed(1) + "px)";
       it.style.filter = "brightness(" + b.toFixed(3) + ")";
@@ -289,11 +289,11 @@
     fill();
     rotateTo(targetFor(it), 1100);
     setCamera();
-    ambSet(it, false);
+    ambOpen(it);
   }
   function closeFocus() {
     mode = "overview"; cur = null;
-    ambSet(null, false);
+    ambClose();
     resetView();
     stage.classList.remove("is-focus");
     setCamera();
@@ -302,10 +302,7 @@
   function step(dir) {
     if (morph) endMorph();
     if (mode === "focus") {
-      var k = (vis.indexOf(cur) + dir + vis.length) % vis.length;
-      cur = vis[k]; fill(); ambSet(cur, true);
-      var base = tween ? tween.to : G.th;
-      rotateTo(base + wrapS(k * G.step - base, span()), 900);
+      goTo(neighbour(dir));
     } else {
       pauseAuto();
       var b2 = tween ? tween.to : Math.round(G.th / G.step) * G.step;
@@ -332,13 +329,9 @@
     });
     items = $$(".item", rig);
     items.forEach(function (b) { b._h = b.style.getPropertyValue("--h") || "1"; b.classList.toggle("is-off", isOut(chip, b)); });
-    // parte con Yara al frente (el árabe con más stock)
     layout();
-    var start = Math.max(0, vis.findIndex(function (x) { return x.getAttribute("data-id") === "yara"; }));
-    G.th = (start - 3) * G.step;
+    G.th = 0;
     introT0 = performance.now();
-    rotateTo(start * G.step, 2600);
-    pauseAuto(5000);
     requestAnimationFrame(tick);
 
     // the stage must never scroll internally (focus/scrollIntoView would misalign the camera)
@@ -349,7 +342,7 @@
     rig.addEventListener("click", function (e) {
       var it = e.target.closest(".item"); if (!it || moved) return;
       if (it.classList.contains("is-off")) return;
-      if (mode === "focus") { if (it !== cur) { cur = it; fill(); ambSet(cur, true); rotateTo(targetFor(it), 900); } return; }
+      if (mode === "focus") return;      // en la vitrina los demás frascos no se ven
       openFocus(it);
     });
     $("[data-cap-go]").addEventListener("click", function () { if (front) openFocus(front); });
@@ -399,10 +392,6 @@
       setTimeout(function () { moved = false; }, 0);
     });
 
-    window.addEventListener("scroll", function () {
-      if (mode === "focus" && stage.getBoundingClientRect().bottom < stage.clientHeight * 0.55) closeFocus();
-    }, { passive: true });
-
     var t;
     window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(layout, 80); });
     if (mq.addEventListener) mq.addEventListener("change", layout);
@@ -417,7 +406,7 @@
         var t0 = performance.now();
         window.scrollTo({ top: 0, behavior: "smooth" });
         (function wait() {
-          if (window.scrollY < 4 || performance.now() - t0 > 1500) { window.scrollTo(0, 0); openFocus(it); }
+          if (window.scrollY < 4 || performance.now() - t0 > 1500) { window.scrollTo(0, 0); goTo(it); }
           else requestAnimationFrame(wait);
         })();
       }
@@ -476,6 +465,11 @@
   }
   function setWorld(w) {
     if (!WORLDS[w]) return;
+    if (mode === "focus" && amb) {      // en la vitrina: pasa al primer perfume de ese mundo
+      var first = items.filter(function (b) { return worldsOf(b).indexOf(w) >= 0; })[0];
+      if (first) { lastAct = performance.now(); goTo(first, w); }
+      return;
+    }
     if (mode === "focus") closeFocus();
     if (w === world && chip === "all" && !morph) return;
     world = w;
@@ -767,8 +761,12 @@
     draw();
     return draw;
   }
-  /* ================= Ambiente por perfume (prueba con 3): notas flotando, humo de color y nube al cambiar =================
-     Los datos van en lib/manifest.js (scenes). Un perfume sin escena se ve igual que antes. */
+  /* ================= Vitrina: un perfume a la vez, con su ambiente =================
+     La portada muestra un solo perfume: humo de su color en todo el fondo y sus notas flotando alrededor.
+     Para pasar a otro, una neblina cubre la pantalla y el cambio ocurre tapado (como una vitrina que se renueva).
+     Pasa sola cada pocos segundos: primero las marcas, después los árabes, después minis y desodorantes.
+     La mesa sigue estando detrás de "Ver todos en la mesa".
+     Datos: lib/manifest.js (scenes). Sin máscaras ni filtros CSS: el humo se tiñe en un canvas (en Safari lo otro se traba). */
   // puestos alrededor del frasco: x desde el centro e y desde la base, en alturas de frasco; s = ancho; z 0 = detrás del frasco
   var AMB_SLOTS = [
     { x: -0.41, y: 0.80, s: 0.28, r: -14, z: 0 }, { x: 0.43, y: 0.73, s: 0.27, r: 12, z: 1 },
@@ -780,21 +778,54 @@
     { x: -0.42, y: 0.48, s: 0.20, r: 8, z: 1 },   { x: 0.45, y: 0.46, s: 0.18, r: -10, z: 0 },
     { x: -0.38, y: 0.15, s: 0.19, r: -6, z: 1 },  { x: 0.38, y: 0.15, s: 0.20, r: 16, z: 1 }
   ];
-  var amb = null;
+  var SEQ = ["marcas", "arabes", "formatos"];      // orden en que pasa la vitrina
+  var AMB_DEF = "#b58a5a";                         // color del humo cuando el perfume no tiene uno propio
+  var FOG_PEAK = 430, AUTO_MS = 6500;              // ms hasta que la neblina tapa todo; cada cuánto pasa sola
+  var amb = null, swapTo = null, swapWorld = null, swapT = 0, fogT0 = -1e9, lastAct = 0, seqCache = null;
+
+  function ambRgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function ambScene(it) {
+    if (!it) return null;
+    var id = it.getAttribute("data-id");
+    var sc = AMB[id] || (AMB[id] = { notes: [] });                   // sin notas: solo el humo
+    if (!sc.color) sc.color = TINTS[id] || AMB_DEF;
+    return sc;
+  }
+  function seqAll() {
+    if (seqCache) return seqCache;
+    var out = [];
+    SEQ.forEach(function (w) { items.forEach(function (b) { if (worldsOf(b).indexOf(w) >= 0 && out.indexOf(b) < 0) out.push(b); }); });
+    return (seqCache = out);
+  }
+  // el perfume que sigue (dir 1) o el anterior (-1). Con un filtro puesto, o en Regalos, no se sale de lo que está en la mesa
+  function neighbour(dir) {
+    var base = swapTo || cur, list = chip !== "all" || world === "regalos" ? vis : seqAll(), k = list.indexOf(base);
+    if (k < 0) { list = vis; k = Math.max(0, list.indexOf(base)); }
+    return list[(k + dir + list.length) % list.length];
+  }
+
   function initAmb() {
     var ui = $("[data-focus-ui]");
-    if (!stage || !rig || !ui || !stage.classList.contains("is-3d") || !Object.keys(AMB).length) return;
-    var mk = function (c) { var d = document.createElement("div"); d.className = c; d.setAttribute("aria-hidden", "true"); return d; };
-    amb = { back: mk("amb amb--back"), front: mk("amb amb--front"), cloud: mk("amb-cloud"), sc: null, t: 0, bh: 400 };
-    amb.back.innerHTML = '<div class="amb__glow"></div><div class="amb__smoke"></div>';
-    rig.insertBefore(amb.back, tableLight ? tableLight.nextSibling : rig.firstChild);   // dentro de la escena 3D: parado sobre la mesa, justo detrás del frasco del frente
-    stage.insertBefore(amb.cloud, ui);            // delante de los frascos, detrás de los textos
-    ui.insertBefore(amb.front, ui.firstChild);    // delante del frasco, detrás de los textos
-    amb.cloud.addEventListener("animationend", function () { amb.cloud.classList.remove("is-puff"); });
+    if (!stage || !rig || !ui || !stage.classList.contains("is-3d")) return;
+    var mk = function (c, html) { var d = document.createElement("div"); d.className = c; d.setAttribute("aria-hidden", "true"); d.innerHTML = html; return d; };
+    amb = {
+      ui: ui, sc: null, bh: 400, imgs: {},
+      back: mk("amb amb--back", '<div class="amb__wash"></div><canvas class="amb__smoke amb__smoke--a"></canvas><canvas class="amb__smoke amb__smoke--b"></canvas>'),
+      front: mk("amb amb--front", '<canvas class="amb__mist"></canvas>'),
+      fog: mk("amb-fog", '<i class="amb-fog__veil"></i><img class="amb-fog__l amb-fog__l--a" src="assets/img/fx-humo.webp" alt=""><img class="amb-fog__l amb-fog__l--b" src="assets/img/fx-nube.webp" alt=""><img class="amb-fog__l amb-fog__l--c" src="assets/img/fx-humo.webp" alt="">')
+    };
+    rig.insertBefore(amb.back, tableLight ? tableLight.nextSibling : rig.firstChild);   // dentro de la escena 3D: de pie sobre la mesa, justo detrás del frasco
+    ui.insertBefore(amb.front, ui.firstChild);                                          // delante del frasco, detrás de los textos
+    stage.appendChild(amb.fog);                                                         // la neblina tapa todo
+    amb.haze = $(".amb__smoke--b", amb.back);
+    amb.cvs = $$("canvas", amb.back).concat($$("canvas", amb.front));
+    amb.smoke = $(".amb-fog__l--a", amb.fog);
+    amb.smoke.addEventListener("load", ambTint);
+
     // el mouse mueve apenas las notas (solo computador)
     var raf = 0, mx = 0, my = 0;
     stage.addEventListener("pointermove", function (e) {
-      if (!amb.sc || e.pointerType !== "mouse") return;
+      if (!amb.sc || e.pointerType !== "mouse" || mode !== "focus") return;
       mx = (e.clientX / stage.clientWidth - 0.5) * -2; my = (e.clientY / stage.clientHeight - 0.5) * -2;
       if (raf) return;
       raf = requestAnimationFrame(function () {
@@ -802,53 +833,177 @@
         [amb.back, amb.front].forEach(function (l) { l.style.setProperty("--px", mx.toFixed(3)); l.style.setProperty("--py", my.toFixed(3)); });
       });
     });
-    // las imágenes se piden después de cargar la página, para que la primera vez no aparezcan a medias
-    setTimeout(function () {
-      var seen = {};
-      ["assets/img/fx-humo.webp", "assets/img/fx-nube.webp"].concat(Object.keys(AMB).reduce(function (a, k) {
-        return a.concat((AMB[k].notes || []).map(function (n) { return "assets/img/n-" + n + ".webp"; }));
-      }, [])).forEach(function (u) { if (!seen[u]) { seen[u] = 1; new Image().src = u; } });
-    }, 2500);
   }
-  // dónde está el frasco (lo avisa la cámara): base y alto en pantalla, y alto en medidas de la mesa (para la capa de atrás)
-  function ambGeom(yb, bh, rbh) {
+  // dónde está el frasco (lo avisa la cámara): base y alto en pantalla, alto en medidas de la mesa y escala de la cámara
+  function ambGeom(yb, bh, rbh, s) {
     if (!amb) return;
-    amb.bh = bh;
-    [amb.front, amb.cloud].forEach(function (l) {
+    amb.bh = bh; amb.by = yb;
+    var w = stage.clientWidth, h = stage.clientHeight;
+    [amb.front, amb.fog].forEach(function (l) {
       l.style.setProperty("--amb-by", Math.round(yb) + "px"); l.style.setProperty("--amb-bh", Math.round(bh) + "px");
     });
+    amb.fog.style.setProperty("--fs", (Math.max(w, h) / 600).toFixed(3));
     amb.back.style.setProperty("--amb-bh", Math.round(rbh) + "px");
+    amb.back.style.setProperty("--amb-vw", Math.round(w / s * 1.16) + "px");      // ancho y alto de la pantalla, en medidas de la mesa
+    amb.back.style.setProperty("--amb-vh", Math.round(yb / s * 1.12) + "px");
   }
-  // cambia el ambiente al del perfume "it" (o lo quita); puff = con nube de humo (al pasar de un perfume a otro)
-  function ambSet(it, puff) {
-    if (!amb) return;
-    var sc = it ? AMB[it.getAttribute("data-id")] || null : null, was = amb.sc;
-    if (!sc && !was) return;
-    clearTimeout(amb.t);
-    stage.classList.remove("is-amb-in");                       // lo anterior se retira
-    if (puff) {
-      amb.cloud.style.setProperty("--amb-c", (sc || was).color);
-      amb.cloud.classList.remove("is-puff"); void amb.cloud.offsetWidth; amb.cloud.classList.add("is-puff");
-    }
-    amb.sc = sc;
-    amb.t = setTimeout(function () { ambBuild(sc); }, puff ? 340 : was ? 260 : 600);
-  }
-  function ambBuild(sc) {
-    $$(".amb__i", amb.back).concat($$(".amb__i", amb.front)).forEach(function (n) { n.parentNode.removeChild(n); });
-    stage.classList.toggle("is-amb", !!sc);
-    if (!sc) return;
-    amb.back.style.setProperty("--amb-c", sc.color);
-    var slots = mq.matches ? AMB_SLOTS_M : AMB_SLOTS, lim = (stage.clientWidth / 2 - 6) / amb.bh;
-    (sc.notes || []).forEach(function (n, i) {
-      var s = slots[i]; if (!s) return;
-      var x = Math.max(-(lim - s.s / 2), Math.min(lim - s.s / 2, s.x * (sc.spread || 1)));   // nunca fuera de la pantalla
-      var d = document.createElement("div"); d.className = "amb__i";
-      d.style.cssText = "--x:" + x.toFixed(3) + ";--y:" + s.y + ";--s:" + s.s + ";--r:" + s.r + "deg;--k:" + (s.z ? 16 : 7) +
-        ";--dl:" + (i * 70) + "ms;--d:" + (5.5 + (i % 3) * 1.3) + "s;--o:-" + (i * 1.7).toFixed(1) + "s";
-      d.innerHTML = '<span class="amb__p"><img src="assets/img/n-' + n + '.webp" alt="" decoding="async"></span>';
-      (s.z ? amb.front : amb.back).appendChild(d);
+  // tiñe el humo del color del perfume
+  function ambTint() {
+    var sc = amb && amb.sc, img = amb && amb.smoke;
+    if (!sc || !img || !img.naturalWidth) return;
+    var w = img.naturalWidth, h = img.naturalHeight, rgb = ambRgb(sc.color), first = null;
+    var lite = rgb.map(function (v) { return Math.round(v + (255 - v) * 0.42); });
+    amb.cvs.forEach(function (cv) {
+      cv.width = w; cv.height = h;
+      var c = cv.getContext("2d");
+      if (first) { c.drawImage(first, 0, 0); return; }
+      c.drawImage(img, 0, 0);
+      c.globalCompositeOperation = "source-in";
+      var g = c.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, w * 0.5);
+      g.addColorStop(0, "rgb(" + lite.join(",") + ")"); g.addColorStop(1, sc.color);
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      first = cv;
     });
-    setTimeout(function () { if (amb.sc === sc) stage.classList.add("is-amb-in"); }, 40);
+  }
+  // deja listas las fotos de los perfumes que vienen, para que nada aparezca a medias
+  function ambWarm() {
+    [1, 2, -1].forEach(function (d) {
+      var n = neighbour(d); if (!n) return;
+      var im = $("img", n); if (im && im.loading === "lazy") im.loading = "eager";
+      ((ambScene(n) || {}).notes || []).forEach(function (x) {
+        if (!x) return;
+        var u = "assets/img/n-" + x + ".webp";
+        if (amb.imgs[u]) return;
+        var i = amb.imgs[u] = new Image(); i.src = u;
+        if (i.decode) i.decode().catch(function () {});
+      });
+    });
+  }
+  function ambOut() { amb.back.classList.remove("is-in"); amb.front.classList.remove("is-in"); }
+  // arma el ambiente del perfume; las notas salen "wait" ms después
+  function ambBuild(sc, wait) {
+    $$(".amb__i", amb.back).concat($$(".amb__i", amb.front)).forEach(function (n) { n.parentNode.removeChild(n); });
+    amb.sc = sc;
+    [amb.back, amb.front].forEach(function (l) { l.classList.remove("is-in"); l.classList.toggle("is-on", !!sc); });
+    amb.ui.classList.toggle("has-amb", !!sc);
+    if (!sc) return;
+    var rgb = ambRgb(sc.color).join(",");
+    amb.back.style.setProperty("--c1", "rgba(" + rgb + ",.5)");
+    amb.back.style.setProperty("--c2", "rgba(" + rgb + ",.2)");
+    ambTint();
+    var slots = mq.matches ? AMB_SLOTS_M : AMB_SLOTS, lim = (stage.clientWidth / 2 - 6) / amb.bh;
+    // frascos anchos y estuches: las notas se separan del centro según el ancho real de la foto
+    var im = cur ? $("img", cur) : null, half = im && im.naturalHeight ? im.naturalWidth / im.naturalHeight / 2 : 0.22;
+    var spread = sc.spread || Math.max(1, (half + 0.16) / 0.38);
+    // en computador las notas no se meten en las columnas de texto (nombre a la izquierda, precio a la derecha)
+    var sr = stage.getBoundingClientRect(), cx = sr.left + stage.clientWidth / 2, cols = [];
+    var tight = function (el) {      // el rectángulo del texto mismo, no el de su columna
+      var rg = document.createRange(); rg.selectNodeContents(el);
+      var r = rg.getBoundingClientRect(); if (r.width > 1 && r.height > 1) cols.push(r);
+    };
+    if (!mq.matches) {
+      $$(".fx-info > *", amb.ui).forEach(tight);
+      var buy = $(".fx-buy", amb.ui); if (buy) cols.push(buy.getBoundingClientRect());
+    } else {
+      var vw = $(".fx-views", amb.ui); if (vw && !vw.hidden && vw.offsetWidth) cols.push(vw.getBoundingClientRect());
+    }
+    (sc.notes || []).forEach(function (n, i) {
+      var s = slots[i]; if (!s || !n) return;
+      var x = Math.max(-(lim - s.s / 2), Math.min(lim - s.s / 2, s.x * spread));   // nunca fuera de la pantalla
+      var cy = sr.top + amb.by - s.y * amb.bh, hs = s.s * amb.bh * 0.55;
+      cols.forEach(function (r) {
+        if (cy + hs < r.top || cy - hs > r.bottom) return;
+        if (r.right < cx) x = Math.max(x, (r.right + 12 - cx) / amb.bh + s.s / 2);
+        else x = Math.min(x, (r.left - 12 - cx) / amb.bh - s.s / 2);
+      });
+      var z = s.z && Math.abs(x) < half + s.s * 0.3 ? 0 : s.z;                      // si no cabe al lado, asoma por detrás: nunca tapa el producto
+      if (!z && Math.abs(x) + s.s / 2 - half < s.s * 0.4) return;                   // y si casi no se vería, no va
+      var d = document.createElement("div"); d.className = "amb__i";
+      d.style.cssText = "--x:" + x.toFixed(3) + ";--y:" + s.y + ";--s:" + s.s + ";--r:" + s.r + "deg;--k:" + (z ? 16 : 7) +
+        ";--dl:" + (i * 85) + "ms;--d:" + (5.5 + (i % 3) * 1.3) + "s;--o:-" + (i * 1.7).toFixed(1) + "s";
+      d.innerHTML = '<span class="amb__p"><img src="assets/img/n-' + n + '.webp" alt="" decoding="async"></span>';
+      if (z) amb.front.appendChild(d); else amb.back.insertBefore(d, amb.haze);
+    });
+    clearTimeout(amb.tIn);
+    amb.tIn = setTimeout(function () { if (amb.sc === sc) { amb.back.classList.add("is-in"); amb.front.classList.add("is-in"); } }, wait || 60);
+  }
+  function ambFog(soft) {
+    var f = amb.fog;
+    if (!soft) fogT0 = performance.now();
+    f.classList.remove("is-go", "is-soft"); void f.offsetWidth;
+    f.classList.add("is-go"); if (soft) f.classList.add("is-soft");
+    clearTimeout(amb.tFog);
+    amb.tFog = setTimeout(function () { f.classList.remove("is-go", "is-soft"); }, 1500);
+  }
+  // al entrar a la vitrina desde la mesa
+  function ambOpen(it) {
+    if (!amb) return;
+    clearTimeout(swapT); clearTimeout(amb.tB); swapTo = swapWorld = null;
+    amb.ui.classList.remove("is-fogging");
+    ambOut();
+    ambFog(true);
+    amb.tB = setTimeout(function () { if (mode === "focus" && cur === it) { ambBuild(ambScene(it), 120); ambWarm(); } }, 420);
+  }
+  function ambClose() {
+    if (!amb) return;
+    clearTimeout(swapT); clearTimeout(amb.tB); clearTimeout(amb.tIn); swapTo = swapWorld = null;
+    amb.ui.classList.remove("is-fogging");
+    ambOut();
+    amb.tB = setTimeout(function () { if (mode !== "focus") ambBuild(null); }, 260);
+  }
+  // pasa a otro perfume (w = mundo, si hay que cambiarlo). La neblina sube, y cuando tapa todo se hace el cambio
+  function goTo(it, w) {
+    if (!it) return;
+    if (mode !== "focus" || !amb) {
+      if (mode === "focus") closeFocus();
+      if (w && w !== world) { world = w; applyFilter("all"); }
+      openFocus(it);
+      return;
+    }
+    if (it === cur && !swapTo && (!w || w === world)) return;
+    swapTo = it; swapWorld = w || null;
+    if (performance.now() - fogT0 < FOG_PEAK) return;       // la neblina ya viene subiendo: solo cambia el destino
+    ambFog(false);
+    ambOut();
+    amb.ui.classList.add("is-fogging", "was-fogged");
+    clearTimeout(swapT);
+    swapT = setTimeout(swapNow, FOG_PEAK);
+  }
+  function swapNow() {
+    var to = swapTo, w = swapWorld; swapTo = swapWorld = null;
+    if (!to || mode !== "focus") { amb.ui.classList.remove("is-fogging"); return; }
+    resetView();
+    if (w && w !== world) { world = w; applyFilter("all"); }
+    else if (vis.indexOf(to) < 0 || to.classList.contains("is-off")) showOnTable(to);
+    cur = to; tween = null; vel = 0;
+    setTh(vis.indexOf(to) * G.step); front = null;
+    fill(); render();
+    ambBuild(ambScene(to), 330);
+    setTimeout(function () { amb.ui.classList.remove("is-fogging"); }, 200);
+    ambWarm();
+  }
+  // la página abre en la vitrina y pasa sola mientras nadie la esté usando
+  function initVitrina() {
+    if (!amb || !vis.length) return;
+    rig.style.transition = "none";
+    openFocus(vis[0]);
+    void rig.offsetWidth; rig.style.transition = "";
+    var hover = false;
+    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (ev) {
+      window.addEventListener(ev, function () { lastAct = performance.now(); }, { passive: true });
+    });
+    $$(".fx-info, .fx-buy, .fx-views").forEach(function (el) {
+      el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
+      el.addEventListener("pointerleave", function () { hover = false; });
+    });
+    setInterval(function () {
+      if (mode !== "focus" || document.hidden || swapTo || hover) return;
+      if (performance.now() - lastAct < 9000) return;
+      if (stage.getBoundingClientRect().bottom < stage.clientHeight * 0.6) return;
+      var cart = $("[data-cart]");
+      if (stage.classList.contains("is-boxview") || (cart && cart.classList.contains("is-open"))) return;
+      goTo(neighbour(1));
+    }, AUTO_MS);
   }
 
   function initXmas() {
@@ -898,6 +1053,7 @@
   function boot() {
     safe(initTable, "table");
     safe(initAmb, "amb");
+    safe(initVitrina, "vitrina");
     safe(initFilters, "filters");
     safe(initCatalog, "catalog");
     safe(initHeader, "header");

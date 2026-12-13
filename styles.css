@@ -620,56 +620,93 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .nav a { font-size: 12.5px; }
 }
 
-/* ================= Ambiente por perfume (prueba con 3): notas flotando, humo de color y nube al cambiar =================
-   Lo arma initAmb() en main.js con los datos de lib/manifest.js (scenes). --amb-by = base del frasco, --amb-bh = su alto. */
+/* ================= Vitrina: un perfume a la vez, con su ambiente =================
+   Lo arma initAmb() en main.js con los datos de lib/manifest.js (scenes).
+   --amb-by = base del frasco, --amb-bh = su alto. Sin máscaras ni filtros: solo transform y opacity (que no se trabe en Safari). */
 .amb { position: absolute; left: 50%; top: var(--amb-by, 70%); width: 0; height: 0; pointer-events: none; }
-.stage.is-3d .rig > .amb--back { top: 0; left: 0; transform: translateZ(-34px); }   /* detrás del frasco del frente, delante de los vecinos */
-.stage:not(.is-amb) .amb--back { visibility: hidden; }
 .stage.is-focus .focus-ui > .amb { pointer-events: none; }
-.stage.is-boxview .focus-ui > .amb { opacity: 0; transition-delay: 0s; }
-.amb__glow, .amb__smoke { position: absolute; opacity: 0; transition: opacity .3s var(--ease-out); }
-.amb__glow {
-  left: calc(var(--amb-bh, 400px) * -0.95); bottom: 0; width: calc(var(--amb-bh, 400px) * 1.9); height: calc(var(--amb-bh, 400px) * 1.4);
-  background: radial-gradient(closest-side, var(--amb-c, #fff), transparent);
+.stage.is-boxview .amb--front .amb__i { opacity: 0; transition: opacity .25s; }
+
+/* capa de atrás: dentro de la escena 3D, de pie sobre la mesa justo detrás del frasco. Ocupa todo el fondo */
+.stage.is-3d .rig > .amb--back { top: 0; left: 0; transform: translateZ(-34px); visibility: hidden; }
+.stage.is-3d .rig > .amb--back.is-on { visibility: visible; }
+.amb--back { --sw: max(calc(var(--amb-vw, 1200px) * 1.1), calc(var(--amb-bh, 400px) * 2.7)); }
+.amb__wash {
+  position: absolute; left: calc(var(--amb-vw, 1200px) / -2); bottom: 0; width: var(--amb-vw, 1200px); height: var(--amb-vh, 800px);
+  background: radial-gradient(ellipse 50% 62% at 50% 66%, var(--c1, transparent), var(--c2, transparent) 52%, transparent 100%);
+  opacity: 0; transition: opacity .4s var(--ease-out);
 }
 .amb__smoke {
-  left: calc(var(--amb-bh, 400px) * -1.35); bottom: calc(var(--amb-bh, 400px) * -0.1); width: calc(var(--amb-bh, 400px) * 2.7); height: calc(var(--amb-bh, 400px) * 1.5);
-  background: var(--amb-c, #fff);
-  -webkit-mask: url("assets/img/fx-humo.webp") center / 100% 100% no-repeat; mask: url("assets/img/fx-humo.webp") center / 100% 100% no-repeat;
+  position: absolute; left: calc(var(--sw) / -2); bottom: calc(var(--amb-bh, 400px) * -0.12); width: var(--sw); height: calc(var(--sw) * .558);
+  opacity: 0; transition: opacity .4s var(--ease-out); will-change: transform, opacity;
 }
-.stage.is-amb .amb__smoke { animation: amb-drift 18s ease-in-out infinite alternate; }
-.stage.is-amb-in .amb__glow { opacity: .3; transition-duration: 1.2s; }
-.stage.is-amb-in .amb__smoke { opacity: .72; transition-duration: 1.2s; }
-@keyframes amb-drift { from { transform: translate3d(-3%, 1%, 0) scale(1); } to { transform: translate3d(3%, -2%, 0) scale(1.08); } }
+.amb__smoke--b { bottom: calc(var(--amb-bh, 400px) * .3); }
+.amb--back.is-on .amb__wash { opacity: 1; transition-duration: 1s; }
+.amb--back.is-on .amb__smoke--a { opacity: .9; transition-duration: 1s; animation: amb-drift-a 17s ease-in-out infinite alternate; }
+.amb--back.is-on .amb__smoke--b { opacity: .5; transition-duration: 1s; animation: amb-drift-b 23s ease-in-out infinite alternate; }
+@keyframes amb-drift-a { from { transform: translate3d(-4%, 1%, 0) scale(1); } to { transform: translate3d(4%, -2%, 0) scale(1.08); } }
+@keyframes amb-drift-b { from { transform: translate3d(5%, 0, 0) scale(-1.05, 1.05); } to { transform: translate3d(-5%, -3%, 0) scale(-1.16, 1.16); } }
 
-/* cada nota: puesto fijo alrededor del frasco, se mueve apenas con el mouse y flota sola */
+/* bruma baja delante del frasco: lo sienta en la escena */
+.amb__mist {
+  position: absolute; left: calc(var(--amb-bh, 400px) * -1.3); bottom: calc(var(--amb-bh, 400px) * -0.66); width: calc(var(--amb-bh, 400px) * 2.6); height: calc(var(--amb-bh, 400px) * 1.45);
+  opacity: 0; transition: opacity .4s var(--ease-out); will-change: transform, opacity;
+}
+.amb--front.is-on .amb__mist { opacity: .34; transition-duration: 1.2s; animation: amb-drift-a 19s ease-in-out infinite alternate-reverse; }
+.stage.is-focus .focus-ui.has-amb::after { opacity: .5; }
+
+/* cada nota: puesto fijo alrededor del frasco, se mueve apenas con el mouse y flota sola.
+   Entra saliendo desde atrás del frasco, cuando la neblina ya se fue */
 .amb__i {
   position: absolute; left: calc(var(--amb-bh, 400px) * var(--x)); bottom: calc(var(--amb-bh, 400px) * var(--y)); width: calc(var(--amb-bh, 400px) * var(--s));
   transform: translate(-50%, 50%) translate3d(calc(var(--px, 0) * var(--k) * 1px), calc(var(--py, 0) * var(--k) * 1px), 0);
   transition: transform .7s var(--ease-out);
 }
-.amb__p { display: block; opacity: 0; transform: translate(calc(var(--x) * -170%), 26%) scale(.35); transition: opacity .22s, transform .22s; }
-.stage.is-amb-in .amb__p { opacity: 1; transform: none; transition: opacity .45s var(--ease-out) var(--dl), transform .95s cubic-bezier(.2, .9, .25, 1.12) var(--dl); }
-.amb__i img { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .5)); animation: amb-float var(--d) ease-in-out var(--o) infinite alternate; }
-.amb--back .amb__i img { filter: blur(1.4px) brightness(.85); }
+.amb__p {
+  display: block; opacity: 0; transform: translate(calc(var(--x) * -150%), 20%) scale(.45) rotate(-16deg);
+  transition: opacity .2s, transform .3s; will-change: transform, opacity;
+}
+.amb.is-in .amb__p { opacity: 1; transform: none; transition: opacity .45s ease-out var(--dl), transform 1.2s cubic-bezier(.16, 1, .3, 1) var(--dl); }
+.amb__i img { display: block; width: 100%; height: auto; animation: amb-float var(--d) ease-in-out var(--o) infinite alternate; will-change: transform; }
+.amb--back .amb__i { opacity: .9; }
 @keyframes amb-float { from { transform: translate3d(0, -7%, 0) rotate(calc(var(--r) - 4deg)); } to { transform: translate3d(0, 7%, 0) rotate(calc(var(--r) + 4deg)); } }
 
-/* nube que tapa el cambio de un perfume a otro */
-.amb-cloud {
-  position: absolute; z-index: 5; left: 50%; top: calc(var(--amb-by, 70%) - var(--amb-bh, 400px) * .52); width: calc(var(--amb-bh, 400px) * 2.5); aspect-ratio: 1200 / 670;
-  opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(.3);
-  background: radial-gradient(closest-side, #fff 12%, var(--amb-c, #e9e2d6) 96%);
-  -webkit-mask: url("assets/img/fx-nube.webp") center / 100% 100% no-repeat; mask: url("assets/img/fx-nube.webp") center / 100% 100% no-repeat;
+/* neblina que cubre la pantalla al pasar de un perfume a otro: capas chicas agrandadas con transform (livianas) */
+.amb-fog { position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; visibility: hidden; }
+.amb-fog.is-go { visibility: visible; }
+.amb-fog.is-soft { opacity: .5; }
+.amb-fog > * { position: absolute; left: 50%; top: calc(var(--amb-by, 60%) - var(--amb-bh, 400px) * .5); opacity: 0; will-change: transform, opacity; }
+.amb-fog__veil {
+  width: 600px; height: 440px; margin: -220px 0 0 -300px;
+  background: radial-gradient(closest-side, rgba(255, 250, 244, .97), rgba(255, 250, 244, .78) 42%, rgba(255, 250, 244, 0));
+  transform: scale(calc(var(--fs, 2.4) * 1.55));
 }
-.amb-cloud.is-puff { animation: amb-puff 1.05s cubic-bezier(.25, .6, .3, 1) both; }
-@keyframes amb-puff {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-8deg); }
-  28% { opacity: .96; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
-  55% { opacity: .9; transform: translate(-50%, -50%) scale(1.22) rotate(2deg); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75) rotate(8deg); }
+.amb-fog__l { width: 600px; height: 335px; margin: -167px 0 0 -300px; }
+.amb-fog.is-go .amb-fog__veil { animation: fog-veil 1.25s cubic-bezier(.4, 0, .2, 1) both; }
+.amb-fog.is-go .amb-fog__l--a { animation: fog-a 1.25s cubic-bezier(.35, .1, .25, 1) both; }
+.amb-fog.is-go .amb-fog__l--b { animation: fog-b 1.25s cubic-bezier(.35, .1, .25, 1) both; }
+.amb-fog.is-go .amb-fog__l--c { animation: fog-c 1.25s cubic-bezier(.35, .1, .25, 1) both; }
+@keyframes fog-veil { 0% { opacity: 0; } 34% { opacity: 1; } 46% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fog-a {
+  0% { opacity: 0; transform: translate3d(calc(var(--fs, 2.4) * 130px), calc(var(--fs, 2.4) * -20px), 0) scale(calc(var(--fs, 2.4) * 1.35)); }
+  30% { opacity: 1; } 50% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(var(--fs, 2.4) * -170px), calc(var(--fs, 2.4) * 10px), 0) scale(calc(var(--fs, 2.4) * 1.95)); }
 }
+@keyframes fog-b {
+  0% { opacity: 0; transform: scale(calc(var(--fs, 2.4) * .7)) rotate(-8deg); }
+  32% { opacity: 1; } 48% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(var(--fs, 2.4) * -60px), 0, 0) scale(calc(var(--fs, 2.4) * 2.3)) rotate(7deg); }
+}
+@keyframes fog-c {
+  0% { opacity: 0; transform: translate3d(calc(var(--fs, 2.4) * -150px), calc(var(--fs, 2.4) * 70px), 0) scale(calc(var(--fs, 2.4) * -1.4), calc(var(--fs, 2.4) * 1.4)); }
+  34% { opacity: .9; } 52% { opacity: .9; }
+  100% { opacity: 0; transform: translate3d(calc(var(--fs, 2.4) * 120px), calc(var(--fs, 2.4) * 50px), 0) scale(calc(var(--fs, 2.4) * -2), calc(var(--fs, 2.4) * 2)); }
+}
+/* los textos se esconden mientras pasa la neblina y vuelven con el perfume nuevo */
+.stage.is-focus .focus-ui.is-fogging > .fx-info, .stage.is-focus .focus-ui.is-fogging > .fx-buy, .stage.is-focus .focus-ui.is-fogging > .fx-views {
+  opacity: 0; transition: opacity .2s; transition-delay: 0s;
+}
+.stage.is-focus .focus-ui.was-fogged > * { transition-delay: 0s; }
 @media (max-width: 760px) {
-  .amb__i img { filter: none; }
-  .amb--back .amb__i img { filter: brightness(.85); }
-  .amb-cloud { width: calc(var(--amb-bh, 300px) * 2.2); }
+  .amb__mist { opacity: 0 !important; animation: none !important; }
 }

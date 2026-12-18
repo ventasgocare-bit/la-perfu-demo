@@ -149,7 +149,7 @@
       x = G.R * Math.sin(a);
       z = G.R * Math.cos(a) - G.R;
       d = (Math.cos(a) + 1) / 2;
-      b = (0.12 + 0.88 * Math.pow(d, 2.2)) * (0.15 + 0.85 * intro);
+      b = (DEP.min + (1 - DEP.min) * Math.pow(d, 2.2)) * (DEP.intro + (1 - DEP.intro) * intro);
       var op = 1;
       if (mode === "focus" && it !== cur) op = 0;      // vitrina: un perfume a la vez
       it.style.opacity = it.classList.contains("is-off") ? "" : (op * fade).toFixed(2);
@@ -207,6 +207,8 @@
     front = it;
     items.forEach(function (x) { x.classList.toggle("is-front", x === it); });
     if (!it) return;
+    var sim = it.querySelector("img"), ssrc = sim && (sim.currentSrc || sim.getAttribute("src") || sim.getAttribute("data-src"));
+    if (ssrc) it.style.setProperty("--src", "url(\"" + ssrc + "\")");
     var p = P[it.getAttribute("data-id")] || {};
     var cap = $("[data-cap]");
     cap.classList.add("is-changing");
@@ -334,7 +336,14 @@
   }
 
   /* ================= Init ================= */
+  // profundidad de la mesa: cuánto se oscurecen los frascos del fondo (el tema claro los oscurece menos)
+  var DEP = { min: 0.12, intro: 0.15, pres: 0.35 };
+  function readDepth() {
+    var cs = getComputedStyle(document.documentElement), v = parseFloat(cs.getPropertyValue("--depth-min"));
+    if (v >= 0 && v <= 1) { DEP.min = v; DEP.intro = Math.max(0.15, v * 0.8); DEP.pres = Math.max(0.35, v); }
+  }
   function initTable() {
+    readDepth();
     stage = $("[data-stage]"); scene = $("[data-scene]"); rig = $("[data-rig]");
     table = $("[data-table]"); tableLight = $("[data-table-light]");
     items = $$(".item", rig);
@@ -557,7 +566,7 @@
       if (it._p0 && !it._p1) pres = 1 - ease(clamp01(p / 0.6));                      // leaving
       else if (!it._p0 && it._p1) pres = ease(clamp01((p - 0.08 - it._dl) / 0.55));  // arriving, overlapping so the table never looks empty
       var x = g.R * Math.sin(a), z = g.R * Math.cos(a) - g.R, d = (Math.cos(a) + 1) / 2;
-      var b = (0.12 + 0.88 * Math.pow(d, 2.2)) * (0.15 + 0.85 * intro) * (0.35 + 0.65 * pres);
+      var b = (DEP.min + (1 - DEP.min) * Math.pow(d, 2.2)) * (DEP.intro + (1 - DEP.intro) * intro) * (DEP.pres + (1 - DEP.pres) * pres);
       var sink = (1 - pres) * g.H * 0.16, sc = 0.84 + 0.16 * pres;
       it.style.opacity = pres.toFixed(3);
       it.style.transform = "translate3d(" + (x - g.W / 2).toFixed(1) + "px," + (-g.H + sink).toFixed(1) + "px," + z.toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
@@ -903,7 +912,10 @@
     var sc = amb && amb.sc, img = amb && amb.smoke;
     if (!sc || !img || !img.naturalWidth) return;
     var w = img.naturalWidth, h = img.naturalHeight, rgb = ambRgb(sc.color), first = null;
-    var lite = rgb.map(function (v) { return Math.round(v + (255 - v) * 0.42); });
+    // en el tema claro el humo va más intenso: humo blanco sobre crema no se ve
+    var claro = document.documentElement.getAttribute("data-tema") === "claro";
+    var lite = rgb.map(function (v) { return Math.round(v + (255 - v) * (claro ? 0.12 : 0.42)); });
+    var deep = claro ? "rgb(" + rgb.map(function (v) { return Math.round(v * 0.82); }).join(",") + ")" : sc.color;
     amb.cvs.forEach(function (cv) {
       cv.width = w; cv.height = h;
       var c = cv.getContext("2d");
@@ -911,7 +923,7 @@
       c.drawImage(img, 0, 0);
       c.globalCompositeOperation = "source-in";
       var g = c.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, w * 0.5);
-      g.addColorStop(0, "rgb(" + lite.join(",") + ")"); g.addColorStop(1, sc.color);
+      g.addColorStop(0, "rgb(" + lite.join(",") + ")"); g.addColorStop(1, deep);
       c.fillStyle = g; c.fillRect(0, 0, w, h);
       first = cv;
     });
@@ -1134,6 +1146,12 @@
     safe(initCart, "cart");
     safe(initReveal, "reveal");
     safe(initXmas, "xmas");
+    // enlace directo a un perfume: ?ver=<id> (para compartir uno por WhatsApp o Instagram)
+    safe(function () {
+      var m = /[?&]ver=([\w-]+)/.exec(location.search); if (!m || !items) return;
+      var it = items.filter(function (x) { return x.getAttribute("data-id") === m[1]; })[0];
+      if (it) setTimeout(function () { goTo(it); }, 400);
+    }, "deeplink");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -23,7 +23,7 @@
     arabes:  { eyebrow: "Perfumería árabe · Providencia", title: "Perfumes árabes <br>originales." },
     marcas:  { eyebrow: "Marcas de diseñador", title: "Perfumes de marca <br>originales." },
     formatos: { eyebrow: "Formatos de 30, 50 y 200 ml", title: "Minis y <br>desodorantes." },
-    regalos: { eyebrow: "Elige por presupuesto", title: "Regalos <br>de Navidad." }
+    regalos: { eyebrow: "Elige por presupuesto", title: "Perfumes <br>para regalar." }
   };
 
   // table state

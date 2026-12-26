@@ -792,3 +792,100 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 [data-tema="claro"] .amb--back.is-on .amb__smoke--a { opacity: .78; }
 [data-tema="claro"] .amb--back.is-on .amb__smoke--b { opacity: .5; }
 [data-tema="claro"] .amb--front.is-on .amb__mist { opacity: .26; }
+
+/* ================= PORTADA EN FILA =================
+   data-portada="fila" en <html>: un perfume protagonista sobre un pedestal y los demás en fila sobre una curva.
+   --fh alto del frasco, --fa y --fb semiejes de la curva (los pone main.js). */
+.fila-halo, .fila-curva, .fila-pedestal { display: none; }
+[data-portada="fila"] .stage.is-3d .table, [data-portada="fila"] .stage.is-3d .table-light { display: none; }
+[data-portada="fila"] .stage.is-3d .fila-halo, [data-portada="fila"] .stage.is-3d .fila-curva, [data-portada="fila"] .stage.is-3d .fila-pedestal { display: block; position: absolute; pointer-events: none; }
+[data-portada="fila"] .stage { --oro: 176, 138, 84; }
+/* aureola de luz detrás del protagonista */
+[data-portada="fila"] .stage.is-3d .fila-halo {
+  width: calc(var(--fh) * 1.36); height: calc(var(--fh) * 1.36); left: calc(var(--fh) * -.68); top: calc(var(--fh) * -1.12);
+  transform: translateZ(-46px); border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, .85), rgba(255, 252, 246, .35) 58%, rgba(255, 250, 240, .1) 100%);
+  box-shadow: 0 0 0 1.5px rgba(var(--oro), .6), 0 0 0 5px rgba(255, 252, 245, .55), 0 0 46px 8px rgba(255, 248, 232, .75), inset 0 0 40px rgba(255, 250, 238, .8);
+}
+/* la curva donde se apoyan los demás */
+[data-portada="fila"] .stage.is-3d .fila-curva {
+  width: calc(var(--fa) * 2); left: calc(var(--fa) * -1); top: calc(var(--fh) * .072); height: calc(var(--fb) + 900px);
+  transform: translateZ(-44px); border-radius: var(--fa) var(--fa) 0 0 / var(--fb) var(--fb) 0 0;
+  background: linear-gradient(180deg, #fbf8f3 0, #efe8de calc(var(--fh) * .22), #e6ddd0 calc(var(--fh) * .7), #e6ddd0 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .95), 0 -14px 40px -18px rgba(96, 76, 50, .28);
+}
+/* pedestal: tapa elíptica y canto */
+[data-portada="fila"] .stage.is-3d .fila-pedestal {
+  width: calc(var(--fh) * 1.16); left: calc(var(--fh) * -.58); top: calc(var(--fh) * -.055); height: calc(var(--fh) * .17);
+  transform: translateZ(-38px); border-radius: 50% / 38%;
+  background: linear-gradient(90deg, #c9bba8, #f3ece2 22%, #fffdf9 50%, #efe7dc 78%, #c2b39f);
+  box-shadow: 0 16px 26px -10px rgba(70, 52, 30, .38), 0 3px 0 -1px rgba(var(--oro), .55);
+}
+[data-portada="fila"] .stage.is-3d .fila-pedestal::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 76%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, #fff, #f6f0e7 60%, #e7ddcf 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 1px 0 1px rgba(var(--oro), .35);
+}
+[data-portada="fila"] .stage .spot { opacity: .5; }
+[data-portada="fila"] .overview-ui { background: linear-gradient(0deg, rgba(var(--bg-rgb), .7) 15%, rgba(var(--bg-rgb), 0)); }
+/* textos de la portada más livianos, para que no choquen con los frascos de los lados */
+[data-portada="fila"] .ov-copy .eyebrow { display: none; }
+[data-portada="fila"] .stage.is-3d .item.is-front img { -webkit-box-reflect: unset; }
+@media (min-width: 761px) {
+  [data-portada="fila"] .ov-title { font-size: clamp(22px, 1.9vw, 30px); line-height: 1.08; letter-spacing: -.025em; }
+  [data-portada="fila"] .ov-sub { margin-top: 8px; }
+}
+
+/* vista de cerca en celular: sin pedestal, el frasco se apoya en la curva y no choca con la marca */
+.fila-pedestal { transition: opacity .3s; }
+@media (max-width: 760px) {
+  [data-portada="fila"] .stage.is-focus .fila-pedestal { opacity: 0; }
+  [data-portada="fila"] .stage.is-3d.is-focus .fila-curva { top: calc(var(--fh) * -.03); }
+}
+
+/* ================= CATÁLOGO EN NICHOS =================
+   data-catalogo="nichos" en <html>: cada perfume en un nicho con arco; la luz se prende al entrar a la pantalla (.is-lit). */
+[data-catalogo="nichos"] .cat { background: linear-gradient(rgba(240, 233, 222, .5), rgba(240, 233, 222, .5)), #e9e2d7 url("assets/img/piedra-clara.webp") center top / 1400px auto; }
+/* sets y cajas: más anchos que un frasco */
+[data-catalogo="nichos"] .pc__img.is-wide img { left: 7%; width: 86%; }
+[data-catalogo="nichos"] .cat-grid { gap: 46px 30px; margin-top: 26px; }
+[data-catalogo="nichos"] .pc, [data-catalogo="nichos"] .pc:hover { border: 0; background: none; box-shadow: none; }
+[data-catalogo="nichos"] .pc__img {
+  position: relative; height: 350px; overflow: hidden; isolation: isolate;
+  border-radius: 400px 400px 3px 3px;
+  background: linear-gradient(180deg, #4b3a2a, #5d4833 60%, #6a533b);
+  box-shadow: 0 0 0 3px #8a6236, 0 0 0 4px rgba(255, 238, 210, .55), 0 18px 30px -18px rgba(66, 46, 24, .55);
+}
+/* la luz: foco arriba que baña el fondo */
+[data-catalogo="nichos"] .pc__img::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+  background:
+    radial-gradient(ellipse 16% 3.4% at 50% 3.2%, #fffdf4, rgba(255, 246, 220, 0) 100%),
+    radial-gradient(ellipse 74% 58% at 50% 4%, rgba(255, 240, 205, .95), rgba(255, 214, 150, .45) 55%, rgba(255, 200, 130, 0) 100%),
+    linear-gradient(180deg, #e3b579, #d9a566 55%, #c98f4f 88%, #a8713a 88.4%, #b98048 100%);
+}
+/* piso del nicho y sombra bajo el frasco */
+[data-catalogo="nichos"] .pc__img::after {
+  content: ""; position: absolute; left: 20%; right: 20%; bottom: 12px; height: 18px; border-radius: 50%; z-index: 0;
+  background: radial-gradient(closest-side, rgba(46, 26, 8, .62), rgba(46, 26, 8, 0));
+}
+[data-catalogo="nichos"] .pc__img img { z-index: 1; left: 15%; width: 70%; bottom: 20px; height: calc((100% - 86px) * var(--s, 1)); filter: brightness(.34) saturate(.7); transition: filter .7s ease-out, transform .35s var(--ease-out); }
+[data-catalogo="nichos"] .pc.is-lit .pc__img::before { opacity: 1; animation: lp-prende .85s linear both; }
+[data-catalogo="nichos"] .pc.is-lit .pc__img img { filter: none; }
+[data-catalogo="nichos"] .pc.is-ya .pc__img::before { animation: none; }
+@keyframes lp-prende { 0% { opacity: 0; } 9% { opacity: .75; } 17% { opacity: .15; } 30% { opacity: .85; } 38% { opacity: .5; } 100% { opacity: 1; } }
+[data-catalogo="nichos"] .pc__body { padding: 16px 2px 0; border: 0; text-align: center; opacity: .35; transition: opacity .6s .15s; }
+[data-catalogo="nichos"] .pc.is-lit .pc__body { opacity: 1; }
+[data-catalogo="nichos"] .pc__foot { justify-content: center; gap: 12px; padding-top: 10px; }
+[data-catalogo="nichos"] .pc__add { background: rgba(var(--bg-rgb), .5); }
+[data-catalogo="nichos"] .pc__add:hover { background: var(--ink); }
+@media (max-width: 760px) {
+  [data-catalogo="nichos"] .cat-grid { gap: 32px 18px; margin-top: 18px; }
+  [data-catalogo="nichos"] .pc__img { height: 246px; }
+  [data-catalogo="nichos"] .pc__img img { bottom: 14px; height: calc((100% - 62px) * var(--s, 1)); }
+  [data-catalogo="nichos"] .pc__img::after { bottom: 7px; height: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { [data-catalogo="nichos"] .pc.is-lit .pc__img::before { animation: none; } }
+
+/* al arrastrar con el mouse no se seleccionan textos ni imágenes (las notas quedaban teñidas de azul) */
+.stage, .stage * { -webkit-user-select: none; user-select: none; }

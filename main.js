@@ -26,6 +26,11 @@
     regalos: { eyebrow: "Elige por presupuesto", title: "Perfumes <br>para regalar." }
   };
 
+  // portada: "fila" (protagonista sobre pedestal) o la mesa giratoria. ?portada=mesa|fila sirve para comparar
+  var qp = /[?&]portada=(mesa|fila)/.exec(location.search);
+  if (qp) document.documentElement.setAttribute("data-portada", qp[1]);
+  var FILA = document.documentElement.getAttribute("data-portada") === "fila", hold = 0;
+
   // table state
   var G = { n: 1, step: 1, th: 0, off: 0, R: 600, W: 260, H: 420, floor: 500, eye: 0, persp: 1600 };
   var tween = null, vel = 0, dragging = false, auto = true, idleTimer = null, intro = 0, introT0 = 0;
@@ -50,6 +55,7 @@
     var H = mob ? Math.min(h * 0.36, 300) : Math.min(h * 0.46, 470), g, i;
     // en computador el nombre y el botón van bajo el borde de la mesa y tienen que caber: en ventanas bajas la mesa se achica
     var room = capRoom(h);
+    if (FILA) return filaGeom(n, h, step, persp, room);
     for (i = 0; i < 16; i++) {
       var W = H * 0.6, R = Math.max(W * (mob ? 1.26 : 1.65) / step, W * 1.3);   // en celular van más juntos para que se vean los vecinos
       // camera height: above the bottles, looking down at the table
@@ -61,6 +67,43 @@
       H *= 0.95;
     }
     return g;
+  }
+  /* Fila: r = lugar respecto del frasco del frente (0 = protagonista, 1 = el de la derecha, -1 = el de la izquierda) */
+  function filaGeom(n, h, step, persp, room) {
+    var mob = mq.matches, w = stage.clientWidth, top = tableTop(h);
+    // la aureola llega a 1,12 veces el alto del frasco; bajo el pedestal van el nombre y el botón
+    var gap = mob ? 12 : 16, H = Math.min((room - gap - top) / 1.34, h * (mob ? 0.4 : 0.48), 500, w * (mob ? 0.72 : 0.4));
+    H = Math.max(H, 130);
+    var spare = Math.max(0, room - gap - top - 1.34 * H), floor = top + spare * 0.45 + 1.12 * H;
+    return { n: n, step: step, H: H, W: H * 0.6, R: H * 0.6 * 1.65 / step, persp: persp, floor: floor, eye: floor - 1.42 * H, cap: floor + 0.22 * H + gap };
+  }
+  function filaPos(r, H) {
+    var w = stage.clientWidth, ar = Math.abs(r), sg = r < 0 ? -1 : 1, mob = mq.matches;
+    var k = Math.max(mob ? 0.7 : 0.86, Math.min(1.3, w * 0.45 / (2.29 * H)));
+    var x = 3.9 * (1 - Math.exp(-ar / 3.4)) * H * k;
+    var A = F.a, B = F.b, q = Math.min(0.98, x / A), root = Math.sqrt(1 - q * q);
+    return {
+      x: sg * x,
+      y: B * (1 - root) + H * 0.085 * (1 - Math.exp(-3 * ar * ar)),      // baja del pedestal a la curva
+      s: 0.5 + 0.5 * Math.exp(-1.05 * ar * ar),
+      rot: sg * Math.atan(B * q / (A * root)) * 57.3 * 0.9,
+      z: -3 * ar,
+      b: 0.9 + 0.1 * Math.exp(-ar * ar),
+      o: clamp01((5 - ar) / 0.8)
+    };
+  }
+  function filaCss(it, r, H, W, extra) {
+    var p = filaPos(r, H), pres = extra == null ? 1 : extra;
+    it.style.transform = "translate3d(" + (p.x - W / 2).toFixed(1) + "px," + (-H + p.y + (1 - pres) * H * 0.12).toFixed(1) + "px," + p.z.toFixed(1) + "px) rotate(" + p.rot.toFixed(2) + "deg) scale(" + (p.s * (0.88 + 0.12 * pres)).toFixed(4) + ")";
+    it.style.filter = "brightness(" + (p.b * (DEP.intro + (1 - DEP.intro) * intro)).toFixed(3) + ")";
+    return p.o * pres;
+  }
+  var F = { a: 1200, b: 300 };
+  function filaStage(g, w) {
+    F.a = w * (mq.matches ? 1.05 : 0.8); F.b = g.H * (mq.matches ? 0.5 : 0.95);
+    rig.style.setProperty("--fa", F.a.toFixed(0) + "px");
+    rig.style.setProperty("--fb", F.b.toFixed(0) + "px");
+    rig.style.setProperty("--fh", g.H.toFixed(1) + "px");
   }
   // desde dónde parte la mesa: la punta de los frascos del fondo queda bajo las pestañas, con aire
   function tableTop(h) {
@@ -111,6 +154,7 @@
     scene.style.perspective = G.persp + "px";
     scene.style.perspectiveOrigin = (w / 2) + "px " + G.eye + "px";
     stage.style.setProperty("--floor", G.floor + "px");
+    if (FILA) filaStage(g, w);
     rig.style.setProperty("--iw", G.W + "px");
     rig.style.setProperty("--ih", G.H + "px");
     var D = 2 * G.R + 2.2 * G.W;
@@ -142,6 +186,16 @@
   /* ================= Render loop ================= */
   function render() {
     var k, it, a, x, z, d, b, sp = span(), ringed = sp > TAU + 1e-6, fade;
+    if (FILA) {
+      for (k = 0; k < vis.length; k++) {
+        it = vis[k]; a = wrapS(k * G.step - G.th, sp) / G.step;
+        if (Math.abs(a) >= 5) { if (!it._hid) { it._hid = true; it.style.visibility = "hidden"; } continue; }
+        if (it._hid) { it._hid = false; it.style.visibility = ""; }
+        fade = filaCss(it, a, G.H, G.W) * clamp01((G.n / 2 - Math.abs(a)) / 0.4);
+        it.style.opacity = it.classList.contains("is-off") ? "" : (mode === "focus" && it !== cur ? 0 : fade).toFixed(2);
+      }
+      return;
+    }
     for (k = 0; k < vis.length; k++) {
       it = vis[k];
       a = k * G.step - G.th;
@@ -183,6 +237,10 @@
     } else if (Math.abs(vel) > 0.00003) {
       G.th += vel * dt; vel *= Math.pow(0.93, dt / 16);
       if (Math.abs(vel) <= 0.00003) { vel = 0; snap(); }
+    } else if (FILA) {
+      // la fila avanza de a un perfume y se detiene, para que se alcance a mirar
+      hold = auto && mode === "overview" && !document.hidden ? hold + dt : 0;
+      if (hold > 3600) { hold = 0; rotateTo((Math.round(G.th / G.step) + 1) * G.step, 1300); }
     } else if (auto && mode === "overview" && !document.hidden) {
       G.th += (G.step / 5200) * dt;    // one bottle every ~5 s
     }
@@ -355,6 +413,12 @@
     if (!stage || !rig || !items.length) return;
 
     stage.classList.add("is-3d");
+    if (FILA) {
+      ["fila-halo", "fila-curva", "fila-pedestal"].forEach(function (c) { var d = document.createElement("div"); d.className = c; d.setAttribute("aria-hidden", "true"); rig.insertBefore(d, rig.firstChild); });
+      var sub = $(".ov-sub"), bk = $("[data-fx-back]");
+      if (sub) sub.textContent = "Desliza para ver más. Toca un frasco para verlo de cerca.";
+      if (bk) bk.textContent = "\u2190 Volver";
+    }
     // Regla de la tienda: lo que no tiene stock no se muestra. Precio y stock salen del inventario.
     items.forEach(function (b) {
       var p = P[b.getAttribute("data-id")];
@@ -424,7 +488,7 @@
         if (mode === "overview" && !morph) { dragging = true; tween = null; vel = 0; pauseAuto(); }
       }
       if (dragging) {
-        var now = performance.now(), d = -dx / (G.R * 0.95);
+        var now = performance.now(), d = FILA ? -dx / (G.H * (mq.matches ? 0.7 : 0.95)) * G.step : -dx / (G.R * 0.95);
         G.th += d; vel = d / Math.max(8, now - lt); lt = now;
       }
       lx = e.clientX;
@@ -543,6 +607,10 @@
       it._p1 = it._a1 === null ? 0 : 1;
       if (it._a0 === null) it._a0 = it._a1;            // enters in place
       if (it._a1 === null) it._a1 = it._a0;            // leaves in place
+      if (FILA) {
+        it._r0 = it._p0 ? it._a0 / g0.step : it._a1 / g1.step; it._r1 = it._p1 ? it._a1 / g1.step : it._r0;
+        if (Math.abs(it._r1 - it._r0) > 5) { if (Math.abs(it._r1) > Math.abs(it._r0)) it._r1 = it._r0 < 0 ? -5.5 : 5.5; else it._r0 = it._r1 < 0 ? -5.5 : 5.5; }
+      }
       it._a1 = it._a0 + wrapPi(it._a1 - it._a0);       // shortest way round
       it._dl = it._p0 === 0 ? Math.min(0.14, (order++) * 0.025) : 0;   // light stagger for arrivals
       it.classList.remove("is-off"); it._hid = false; it.style.visibility = "";
@@ -570,6 +638,11 @@
       var a = it._a0 + (it._a1 - it._a0) * e, pres = 1;
       if (it._p0 && !it._p1) pres = 1 - ease(clamp01(p / 0.6));                      // leaving
       else if (!it._p0 && it._p1) pres = ease(clamp01((p - 0.08 - it._dl) / 0.55));  // arriving, overlapping so the table never looks empty
+      if (FILA) {
+        var r = it._r0 + (it._r1 - it._r0) * e, lim = clamp01((g.n / 2 - Math.abs(r)) / 0.4);
+        it.style.opacity = (filaCss(it, r, m.g0.H, m.g0.W, pres) * lim).toFixed(3);
+        return;
+      }
       var x = g.R * Math.sin(a), z = g.R * Math.cos(a) - g.R, d = (Math.cos(a) + 1) / 2;
       var b = (DEP.min + (1 - DEP.min) * Math.pow(d, 2.2)) * (DEP.intro + (1 - DEP.intro) * intro) * (DEP.pres + (1 - DEP.pres) * pres);
       var sink = (1 - pres) * g.H * 0.16, sc = 0.84 + 0.16 * pres;
@@ -657,7 +730,7 @@
     }
     function card(r) {
       var p = r.p, fmt = [p.size, p.gender].filter(Boolean).join(" · ");
-      return '<li class="pc"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
+      return '<li class="pc' + (lit[r.id] ? " is-lit is-ya" : "") + '" data-luz="' + r.id + '"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
         '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></button>' +
         (r.set ? '<span class="pc__gift">' + XM_GIFT + 'Set de regalo</span>' : "") +
         '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
@@ -665,9 +738,28 @@
         '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock != null && p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
         '<button type="button" class="pc__add" data-cat-add="' + r.id + '">Agregar al carro</button></div></li>';
     }
-    function draw() {
+    /* luces: cada nicho se prende cuando entra a la pantalla, uno tras otro. Lo ya prendido no se apaga al pedir "Ver más" */
+    var lit = {}, NICHOS = document.documentElement.getAttribute("data-catalogo") === "nichos" && "IntersectionObserver" in window, turno = 0;
+    var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var ojo = NICHOS && !quieto ? new IntersectionObserver(function (es) {
+      es.filter(function (e) { return e.isIntersecting; }).forEach(function (e) {
+        var li = e.target, now = performance.now();
+        ojo.unobserve(li); lit[li.getAttribute("data-luz")] = 1;
+        turno = Math.max(now + 60, turno + 130);
+        setTimeout(function () { li.classList.add("is-lit"); }, turno - now);
+      });
+    }, { rootMargin: "0px 0px -14% 0px", threshold: 0.25 }) : null;
+    function luces(reset) {
+      if (!ojo) { $$(".pc", grid).forEach(function (li) { li.classList.add("is-lit", "is-ya"); }); return; }
+      ojo.disconnect(); if (reset) turno = 0;
+      $$(".pc:not(.is-lit)", grid).forEach(function (li) { ojo.observe(li); });
+    }
+    function draw(mas) {
       var list = current(), s = st.q.trim();
+      if (mas !== true) lit = {};
+      if (s) list.forEach(function (r) { lit[r.id] = 1; });      // al buscar no se apagan y prenden con cada letra
       grid.innerHTML = list.slice(0, st.n).map(card).join("");
+      luces(mas !== true);
       if (s) count.textContent = list.length ? list.length + (list.length === 1 ? " resultado" : " resultados") + " para \u201c" + s + "\u201d" : "Sin resultados para \u201c" + s + "\u201d";
       else count.textContent = list.length + (list.length === 1 ? " producto" : " productos");
       more.hidden = list.length <= st.n;
@@ -679,7 +771,7 @@
     gs.forEach(function (g) { g.addEventListener("click", function () { st.g = g.getAttribute("data-cat-g"); st.n = PAGE; draw(); }); });
     q.addEventListener("input", function () { st.q = q.value; st.n = PAGE; draw(); });
     sel.addEventListener("change", function () { st.sort = sel.value; st.n = PAGE; draw(); });
-    more.addEventListener("click", function () { st.n += PAGE; draw(); });
+    more.addEventListener("click", function () { st.n += PAGE; draw(true); });
     grid.addEventListener("click", function (e) {
       var x = e.target.closest("[data-cat-add]"); if (!x) return;
       var id = x.getAttribute("data-cat-add"), p = P[id] || {};

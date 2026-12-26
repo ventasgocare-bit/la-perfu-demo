@@ -46,7 +46,7 @@
   /* ================= Geometry ================= */
   function geomFor(n) {
     var h = stage.clientHeight, mob = mq.matches, step = TAU / slots(n);
-    var persp = mob ? 1100 : 1700, eyeK = mob ? 1.4 : 1.5;
+    var persp = mob ? 1100 : 1700, eyeK = mob ? 1.4 : 1.42, top = tableTop(h);
     var H = mob ? Math.min(h * 0.36, 300) : Math.min(h * 0.46, 470), g, i;
     // en computador el nombre y el botón van bajo el borde de la mesa y tienen que caber: en ventanas bajas la mesa se achica
     var room = capRoom(h);
@@ -54,13 +54,18 @@
       var W = H * 0.6, R = Math.max(W * (mob ? 1.26 : 1.65) / step, W * 1.3);   // en celular van más juntos para que se vean los vecinos
       // camera height: above the bottles, looking down at the table
       var sBack = persp / (persp + 2 * R);
-      var floor = (mob ? 76 : h < 700 ? 98 : 84) + eyeK * H - (eyeK - 1) * H * sBack, eye = floor - eyeK * H;
+      var floor = top + eyeK * H - (eyeK - 1) * H * sBack, eye = floor - eyeK * H;
       var cap = eye + (floor - eye) * persp / (persp - 1.1 * W) + (mob ? 10 : 18);   // bajo el borde delantero de la mesa
       g = { n: n, step: step, H: H, W: W, R: R, persp: persp, floor: floor, eye: eye, cap: cap };
-      if (mob || cap <= room || H <= 150) break;
+      if (cap <= room || H <= 150) break;
       H *= 0.95;
     }
     return g;
+  }
+  // desde dónde parte la mesa: la punta de los frascos del fondo queda bajo las pestañas, con aire
+  function tableTop(h) {
+    var w = $(".worlds"), air = mq.matches ? 26 : h < 700 ? 22 : Math.min(48, h * 0.045);
+    return (w ? w.offsetTop + w.offsetHeight : mq.matches ? 112 : 134) + air;
   }
   // hasta dónde puede bajar el nombre del frasco: en ventanas angostas va sobre el título y los filtros, no entre ellos
   function capRoom(h) {

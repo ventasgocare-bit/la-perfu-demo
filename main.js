@@ -511,12 +511,14 @@
       {
         var it = items.filter(function (x) { return x.getAttribute("data-id") === btn.getAttribute("data-open"); })[0];
         if (!it) return;
-        var t0 = performance.now();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        (function wait() {
-          if (window.scrollY < 4 || performance.now() - t0 > 1500) { window.scrollTo(0, 0); goTo(it); }
-          else requestAnimationFrame(wait);
-        })();
+        setTimeout(function () {
+          var t0 = performance.now();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          (function wait() {
+            if (window.scrollY < 4 || performance.now() - t0 > 1500) { window.scrollTo(0, 0); goTo(it); }
+            else requestAnimationFrame(wait);
+          })();
+        }, btn.querySelector(".pc__haz") && document.documentElement.getAttribute("data-catalogo") === "nichos" ? 420 : 0);
       }
     });
   }
@@ -730,36 +732,45 @@
     }
     function card(r) {
       var p = r.p, fmt = [p.size, p.gender].filter(Boolean).join(" · ");
-      return '<li class="pc' + (lit[r.id] ? " is-lit is-ya" : "") + '" data-luz="' + r.id + '"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
-        '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"></button>' +
+      return '<li class="pc' + (visto[r.id] ? " is-visto" : "") + '" data-luz="' + r.id + '"><button type="button" class="pc__img' + (r.wide ? " is-wide" : "") + '" data-open="' + r.id + '" style="--s:' + Math.min(1, r.h) + '" aria-label="Ver ' + esc(p.name) + ' en la mesa">' +
+        '<img src="' + r.src + '" alt="' + esc(p.name + " de " + p.brand) + '" decoding="async"><i class="pc__haz"></i></button>' +
         (r.set ? '<span class="pc__gift">' + XM_GIFT + 'Set de regalo</span>' : "") +
         '<div class="pc__body"><small class="pc__brand">' + esc(p.brand) + '</small><h3 class="pc__name">' + esc(p.name) + '</h3><p class="pc__fmt">' + esc(fmt) + '</p>' +
         (p.insp ? '<p class="pc__insp">Inspirado en ' + esc(p.insp.split(" · ")[0]) + '</p>' : "") +
         '<div class="pc__foot"><b class="pc__price">' + clp(p.price) + '</b><span class="pc__stock' + (p.stock != null && p.stock <= 3 ? " is-last" : "") + '">' + stockText(p) + '</span></div>' +
         '<button type="button" class="pc__add" data-cat-add="' + r.id + '">Agregar al carro</button></div></li>';
     }
-    /* luces: cada nicho se prende cuando entra a la pantalla, uno tras otro. Lo ya prendido no se apaga al pedir "Ver más" */
-    var lit = {}, NICHOS = document.documentElement.getAttribute("data-catalogo") === "nichos" && "IntersectionObserver" in window, turno = 0, ult = 0;
-    var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var ojo = NICHOS && !quieto ? new IntersectionObserver(function (es) {
-      es.filter(function (e) { return e.isIntersecting; }).forEach(function (e) {
-        var li = e.target, now = performance.now();
-        ojo.unobserve(li); lit[li.getAttribute("data-luz")] = 1;
-        turno = now - ult > 90 ? 0 : turno + 1; ult = now;
-        setTimeout(function () { li.classList.add("is-lit"); }, Math.min(turno, 5) * 70);
-      });
-    }, { rootMargin: "0px 0px -4% 0px", threshold: 0.12 }) : null;
-    function luces(reset) {
-      if (!ojo) { $$(".pc", grid).forEach(function (li) { li.classList.add("is-lit", "is-ya"); }); return; }
-      ojo.disconnect(); if (reset) turno = 0;
-      $$(".pc:not(.is-lit)", grid).forEach(function (li) { ojo.observe(li); });
+    /* luces: los nichos parten en penumbra. Con mouse se prende el que se señala; en el teléfono, los de la fila que va
+       pasando por el centro y el que se toca. Los que ya se abrieron o se agregaron al carro quedan prendidos. */
+    var visto = {}, NICHOS = document.documentElement.getAttribute("data-catalogo") === "nichos";
+    var fila = NICHOS && "IntersectionObserver" in window && window.matchMedia("(hover: none)").matches ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) { e.target.parentNode.classList.toggle("is-on", e.isIntersecting); });
+    }, { rootMargin: "-34% 0px -34% 0px" }) : null;
+    function prende(li) { if (li) { visto[li.getAttribute("data-luz")] = 1; li.classList.add("is-visto"); } }
+    function luces() {
+      if (!fila) return;
+      fila.disconnect(); $$(".pc__img", grid).forEach(function (b) { fila.observe(b); });
     }
-    function draw(mas) {
+    if (NICHOS) {
+      grid.addEventListener("pointerdown", function (e) { var b = e.target.closest(".pc__img"); if (b) b.parentNode.classList.add("is-on"); });
+      grid.addEventListener("click", function (e) { if (e.target.closest(".pc__img, .pc__add")) prende(e.target.closest(".pc")); });
+      // bienvenida: la primera vez que se ve el catálogo, la primera fila se prende y se apaga de izquierda a derecha
+      if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && !fila) {
+        var hola = new IntersectionObserver(function (es) {
+          if (!es[0].isIntersecting) return;
+          hola.disconnect();
+          $$(".pc", grid).slice(0, 5).forEach(function (li, k) {
+            setTimeout(function () { li.classList.add("is-on"); }, 250 + k * 190);
+            setTimeout(function () { li.classList.remove("is-on"); }, 1250 + k * 190);
+          });
+        }, { rootMargin: "0px 0px -45% 0px" });
+        hola.observe(grid);
+      }
+    }
+    function draw() {
       var list = current(), s = st.q.trim();
-      if (mas !== true) lit = {};
-      if (s) list.forEach(function (r) { lit[r.id] = 1; });      // al buscar no se apagan y prenden con cada letra
       grid.innerHTML = list.slice(0, st.n).map(card).join("");
-      luces(mas !== true);
+      luces();
       if (s) count.textContent = list.length ? list.length + (list.length === 1 ? " resultado" : " resultados") + " para \u201c" + s + "\u201d" : "Sin resultados para \u201c" + s + "\u201d";
       else count.textContent = list.length + (list.length === 1 ? " producto" : " productos");
       more.hidden = list.length <= st.n;
@@ -771,7 +782,7 @@
     gs.forEach(function (g) { g.addEventListener("click", function () { st.g = g.getAttribute("data-cat-g"); st.n = PAGE; draw(); }); });
     q.addEventListener("input", function () { st.q = q.value; st.n = PAGE; draw(); });
     sel.addEventListener("change", function () { st.sort = sel.value; st.n = PAGE; draw(); });
-    more.addEventListener("click", function () { st.n += PAGE; draw(true); });
+    more.addEventListener("click", function () { st.n += PAGE; draw(); });
     grid.addEventListener("click", function (e) {
       var x = e.target.closest("[data-cat-add]"); if (!x) return;
       var id = x.getAttribute("data-cat-add"), p = P[id] || {};

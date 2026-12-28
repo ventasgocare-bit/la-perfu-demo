@@ -844,34 +844,61 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 }
 
 /* ================= CATÁLOGO EN NICHOS =================
-   data-catalogo="nichos" en <html>: cada perfume en un nicho con arco; la luz se prende al entrar a la pantalla (.is-lit). */
+   data-catalogo="nichos" en <html>: cada perfume en un nicho con arco, en penumbra. La luz se prende en el que se señala
+   (:hover), en el que se toca o va pasando por el centro (.is-on) y queda en los ya vistos (.is-visto). */
 [data-catalogo="nichos"] .cat { background: linear-gradient(rgba(240, 233, 222, .5), rgba(240, 233, 222, .5)), #e9e2d7 url("assets/img/piedra-clara.webp") center top / 1400px auto; }
-/* sets y cajas: más anchos que un frasco */
-[data-catalogo="nichos"] .pc__img.is-wide img { left: 7%; width: 86%; }
 [data-catalogo="nichos"] .cat-grid { gap: 46px 30px; margin-top: 26px; }
 [data-catalogo="nichos"] .pc, [data-catalogo="nichos"] .pc:hover { border: 0; background: none; box-shadow: none; }
 [data-catalogo="nichos"] .pc__img {
   position: relative; height: 350px; overflow: hidden; isolation: isolate;
   border-radius: 400px 400px 3px 3px;
-  background: linear-gradient(180deg, #bfa078, #c2a076 55%, #b3905f 88%, #98754a 88.4%, #a27f54 100%);
-  box-shadow: 0 0 0 3px #8a6236, 0 0 0 4px rgba(255, 238, 210, .55), 0 18px 30px -18px rgba(66, 46, 24, .55);
-}
-/* la luz: foco arriba que baña el fondo */
-[data-catalogo="nichos"] .pc__img::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 1.1s ease-out;
   background:
-    radial-gradient(ellipse 16% 3.4% at 50% 3.2%, #fffdf4, rgba(255, 246, 220, 0) 100%),
-    radial-gradient(ellipse 74% 58% at 50% 4%, rgba(255, 240, 205, .95), rgba(255, 214, 150, .45) 55%, rgba(255, 200, 130, 0) 100%),
-    linear-gradient(180deg, #e3b579, #d9a566 55%, #c98f4f 88%, #a8713a 88.4%, #b98048 100%);
+    radial-gradient(ellipse 80% 50% at 50% 6%, rgba(255, 214, 150, .2), transparent 100%),
+    linear-gradient(180deg, #7b5f41, #86684a 58%, #75583b 87%, #3f2c1a 87.3%, #6b4e32 88.6%, #7c5d3e 100%);
+  box-shadow: 0 0 0 3px #80592f, 0 0 0 4px rgba(255, 238, 210, .6), 0 20px 30px -18px rgba(66, 46, 24, .6);
+  transition: box-shadow .9s ease-out;
 }
-/* piso del nicho y sombra bajo el frasco */
+/* luz del fondo: baña la pared y el piso */
+[data-catalogo="nichos"] .pc__img::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 1s ease-out;
+  background:
+    radial-gradient(ellipse 46% 7% at 50% 94%, rgba(255, 244, 214, .85), rgba(255, 232, 190, 0) 100%),
+    radial-gradient(ellipse 72% 74% at 50% 0, #fff6df, rgba(255, 224, 168, .75) 46%, rgba(255, 200, 130, 0) 100%),
+    linear-gradient(180deg, #edbd7c, #e2aa66 58%, #cf9350 87%, #7d5228 87.3%, #b67c42 88.6%, #d39d5d 100%);
+}
+/* sombra bajo el frasco */
 [data-catalogo="nichos"] .pc__img::after {
   content: ""; position: absolute; left: 20%; right: 20%; bottom: 12px; height: 18px; border-radius: 50%; z-index: 0;
-  background: radial-gradient(closest-side, rgba(46, 26, 8, .62), rgba(46, 26, 8, 0));
+  background: radial-gradient(closest-side, rgba(36, 20, 6, .75), rgba(36, 20, 6, 0));
 }
-[data-catalogo="nichos"] .pc__img img { z-index: 1; left: 15%; width: 70%; bottom: 20px; height: calc((100% - 86px) * var(--s, 1)); filter: brightness(.82); transition: filter 1.1s ease-out, transform .35s var(--ease-out); }
-[data-catalogo="nichos"] .pc.is-lit .pc__img::before { opacity: 1; }
-[data-catalogo="nichos"] .pc.is-lit .pc__img img { filter: none; }
+[data-catalogo="nichos"] .pc__img img {
+  z-index: 1; left: 15%; width: 70%; bottom: 20px; height: calc((100% - 86px) * var(--s, 1));
+  filter: brightness(.7) saturate(.85); transform-origin: 50% 100%; transition: filter .9s ease-out, transform .8s var(--ease-out);
+}
+[data-catalogo="nichos"] .pc__img.is-wide img { left: 7%; width: 86%; }
+/* delante: borde hundido del nicho (siempre) y el haz del foco (solo prendido) */
+[data-catalogo="nichos"] .pc__haz { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 16px 26px -8px rgba(40, 22, 6, .55), inset 13px 0 20px -10px rgba(40, 22, 6, .5), inset -13px 0 20px -10px rgba(40, 22, 6, .5); }
+[data-catalogo="nichos"] .pc__haz::before {
+  content: ""; position: absolute; left: 50%; top: 5px; width: 34px; height: 7px; margin-left: -17px; border-radius: 50%;
+  background: #b08c5e; box-shadow: 0 0 0 2px rgba(60, 38, 16, .45); transition: background .3s, box-shadow .5s;
+}
+[data-catalogo="nichos"] .pc__haz::after {
+  content: ""; position: absolute; inset: 8px 0 0; opacity: 0; transition: opacity 1s ease-out;
+  clip-path: polygon(45% 0, 55% 0, 96% 100%, 4% 100%);
+  background: linear-gradient(180deg, rgba(255, 249, 230, .5), rgba(255, 240, 205, .1) 46%, rgba(255, 236, 196, 0) 92%);
+}
+/* prendido: entra rápido y se apaga lento */
+[data-catalogo="nichos"] .pc:is(.is-on, .is-visto) .pc__img::before, [data-catalogo="nichos"] .pc:is(.is-on, .is-visto) .pc__haz::after { opacity: 1; transition-duration: .32s; }
+[data-catalogo="nichos"] .pc:is(.is-on, .is-visto) .pc__haz::before { background: #fffbec; box-shadow: 0 0 0 2px rgba(150, 104, 52, .5), 0 2px 18px 8px rgba(255, 244, 212, .95); }
+[data-catalogo="nichos"] .pc:is(.is-on, .is-visto) .pc__img { box-shadow: 0 0 0 3px #b07a3e, 0 0 0 4px #fff0d2, 0 0 34px 6px rgba(255, 205, 128, .6), 0 20px 30px -18px rgba(66, 46, 24, .6); transition-duration: .32s; }
+[data-catalogo="nichos"] .pc:is(.is-on, .is-visto) .pc__img img { filter: brightness(1.04); transition-duration: .32s, .6s; }
+[data-catalogo="nichos"] .pc.is-on .pc__img img { transform: scale(1.05); }
+@media (hover: hover) {
+  [data-catalogo="nichos"] .pc:hover .pc__img::before, [data-catalogo="nichos"] .pc:hover .pc__haz::after { opacity: 1; transition-duration: .32s; }
+  [data-catalogo="nichos"] .pc:hover .pc__haz::before { background: #fffbec; box-shadow: 0 0 0 2px rgba(150, 104, 52, .5), 0 2px 18px 8px rgba(255, 244, 212, .95); }
+  [data-catalogo="nichos"] .pc:hover .pc__img { box-shadow: 0 0 0 3px #b07a3e, 0 0 0 4px #fff0d2, 0 0 34px 6px rgba(255, 205, 128, .6), 0 20px 30px -18px rgba(66, 46, 24, .6); transition-duration: .32s; }
+  [data-catalogo="nichos"] .pc:hover .pc__img img { filter: brightness(1.04); transform: scale(1.05); transition-duration: .32s, .6s; }
+}
 [data-catalogo="nichos"] .pc__body { padding: 16px 2px 0; border: 0; text-align: center; }
 [data-catalogo="nichos"] .pc__foot { justify-content: center; gap: 12px; padding-top: 10px; }
 [data-catalogo="nichos"] .pc__add { background: rgba(var(--bg-rgb), .5); }
@@ -882,7 +909,6 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   [data-catalogo="nichos"] .pc__img img { bottom: 14px; height: calc((100% - 62px) * var(--s, 1)); }
   [data-catalogo="nichos"] .pc__img::after { bottom: 7px; height: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { [data-catalogo="nichos"] .pc__img::before { transition: none; } }
 
 /* al arrastrar con el mouse no se seleccionan textos ni imágenes (las notas quedaban teñidas de azul) */
 .stage, .stage * { -webkit-user-select: none; user-select: none; }

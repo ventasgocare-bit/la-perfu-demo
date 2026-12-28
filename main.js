@@ -807,40 +807,85 @@
     if (p.stock && line && line.qty >= p.stock) { toast(p.stock === 1 ? "Es la última unidad y ya está en tu carro" : "Solo quedan " + p.stock + " y ya están en tu carro"); return; }
     if (line) line.qty++; else cart.push({ id: id, size: sz, qty: 1, price: price });
     renderCart();
-    toast(p.name + " · agregado al carro");
+    if (openCart) openCart();
   }
-  function renderCart() {
-    var list = $("[data-cart-items]"); list.innerHTML = "";
-    var count = 0, total = 0;
-    cart.forEach(function (l) {
-      var p = P[l.id]; count += l.qty; total += l.price * l.qty;
-      var li = document.createElement("li");
-      var im = document.createElement("img"); im.src = p.img; im.alt = "";
-      var tx = document.createElement("div");
-      var b = document.createElement("b"); b.textContent = p.name;
-      var sm = document.createElement("small"); sm.textContent = p.brand + " · " + l.size;
-      tx.appendChild(b); tx.appendChild(sm);
-      var q = document.createElement("div"); q.className = "qty";
-      var minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", "Quitar uno");
-      var num = document.createElement("span"); num.textContent = l.qty;
-      var plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "Agregar uno");
-      minus.addEventListener("click", function () { l.qty--; if (l.qty < 1) cart.splice(cart.indexOf(l), 1); renderCart(); });
-      plus.addEventListener("click", function () { if (p.stock && l.qty >= p.stock) return; l.qty++; renderCart(); });
-      if (p.stock && l.qty >= p.stock) plus.disabled = true;
-      q.appendChild(minus); q.appendChild(num); q.appendChild(plus); tx.appendChild(q);
-      var pr = document.createElement("b"); pr.className = "line-price"; pr.textContent = clp(l.price * l.qty);
-      li.appendChild(im); li.appendChild(tx); li.appendChild(pr); list.appendChild(li);
+  /* Dibujo del carro, igual en la maqueta y en la tienda. lines: { id, name, sub, img, wide, qty, max, price, set(q) } ; total en pesos */
+  function drawCart(lines, count, total) {
+    var list = $("[data-cart-items]"); if (!list) return;
+    var mk = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    var thumb = function (src, wide) { var t = mk("span", "cart__pic" + (wide ? " is-wide" : "")), im = mk("img"); im.src = src || ""; im.alt = ""; t.appendChild(im); return t; };
+    list.innerHTML = "";
+    lines.forEach(function (l) {
+      var li = mk("li"), tx = mk("div", "cart__tx"), q = mk("div", "qty");
+      var minus = mk("button", "", "\u2212"), plus = mk("button", "", "+"), del = mk("button", "cart__del", "Quitar");
+      [minus, plus, del].forEach(function (b) { b.type = "button"; });
+      minus.setAttribute("aria-label", "Quitar uno de " + l.name); plus.setAttribute("aria-label", "Agregar uno de " + l.name); del.setAttribute("aria-label", "Quitar " + l.name + " del carro");
+      var go = function (n) { li.classList.add("is-busy"); l.set(n); };
+      minus.addEventListener("click", function () { go(l.qty - 1); });
+      plus.addEventListener("click", function () { if (!l.max || l.qty < l.max) go(l.qty + 1); });
+      del.addEventListener("click", function () { go(0); });
+      if (l.max && l.qty >= l.max) { plus.disabled = true; plus.title = "No quedan más unidades"; }
+      q.appendChild(minus); q.appendChild(mk("span", "", l.qty)); q.appendChild(plus);
+      tx.appendChild(mk("b", "", l.name)); tx.appendChild(mk("small", "", l.sub));
+      var row = mk("div", "cart__row"); row.appendChild(q); row.appendChild(del); tx.appendChild(row);
+      li.appendChild(thumb(l.img, l.wide)); li.appendChild(tx); li.appendChild(mk("b", "line-price", l.price)); list.appendChild(li);
     });
     var c = $("[data-cart-count]"); c.textContent = count; c.classList.toggle("has-items", count > 0);
+    $("[data-cart-title]").textContent = count ? count + (count === 1 ? " producto" : " productos") : "Tu carro";
     $("[data-cart-total]").textContent = clp(total);
     $("[data-cart-empty]").hidden = count > 0;
     $("[data-cart-foot]").hidden = count === 0;
+    // barra de envío gratis: solo si la tienda lo ofrece
+    var free = +document.documentElement.getAttribute("data-envio-gratis") || 0, box = $("[data-cart-free]");
+    box.hidden = !free || !count;
+    if (free && count) {
+      $("[data-cart-bar]").style.transform = "scaleX(" + Math.min(1, total / free).toFixed(3) + ")";
+      $("[data-cart-free-text]").textContent = total >= free ? "Tienes envío gratis" : "Te faltan " + clp(free - total) + " para el envío gratis";
+    }
+    // sugerencias: primero lo que combina con lo que ya lleva (mismo perfume en mini o desodorante, misma marca, mismo género)
+    var sug = $("[data-cart-sug]"), ids = lines.map(function (l) { return l.id; }), top = count ? suggest(ids) : [];
+    sug.innerHTML = ""; $("[data-cart-more]").hidden = !top.length;
+    top.forEach(function (r) {
+      var li = mk("li"), tx = mk("div", "cart__tx"), b = mk("button", "cart__add", "Agregar \u00b7 " + clp(r.p.price)); b.type = "button";
+      b.setAttribute("aria-label", "Agregar " + r.p.name + " de " + r.p.brand + " al carro");
+      b.addEventListener("click", function () { b.disabled = true; setTimeout(function () { b.disabled = false; }, 4000); addToCart(r.id, r.p.size); });
+      tx.appendChild(mk("b", "", r.p.name)); tx.appendChild(mk("small", "", [r.p.brand, r.p.size].filter(Boolean).join(" \u00b7 ")));
+      li.appendChild(thumb(r.p.img)); li.appendChild(tx); li.appendChild(b); sug.appendChild(li);
+    });
   }
+  function suggest(ids) {
+    var mine = ids.map(function (id) { return P[id]; }).filter(Boolean);
+    if (!mine.length) return [];
+    var word = function (s) { return norm(s || "").split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && !/^(intense|elixir|homme|pour|desodorante|parfum|edition|women|woman|gold|black|mini|club|nuit)$/.test(w); }); };
+    var worlds = {}; items.forEach(function (b) { worlds[b.getAttribute("data-id")] = worldsOf(b)[0]; });
+    return Object.keys(P).filter(function (id) { return ids.indexOf(id) < 0 && P[id].name && P[id].price && P[id].stock !== 0 && (P[id].world || worlds[id]); }).map(function (id) {
+      var p = P[id], w = P[id].world || worlds[id], n = w.indexOf("formatos") >= 0 ? 3 : w.indexOf("marcas") >= 0 ? -3 : 0;
+      mine.forEach(function (m) {
+        var mw = word(m.name);
+        if (word(p.name).some(function (x) { return mw.indexOf(x) >= 0; })) n += 6;
+        if (p.brand === m.brand) n += 1.5;
+        if (p.gender === m.gender) n += 2; else if (p.gender !== "Unisex" && m.gender !== "Unisex") n -= 5;
+        n += (p.tags || []).filter(function (t) { return (m.tags || []).indexOf(t) >= 0; }).length * 0.7;
+      });
+      return { id: id, p: p, n: n + Math.min(20, p.stock == null ? 4 : p.stock) / 40 };
+    }).sort(function (a, b) { return b.n - a.n; }).slice(0, 2);
+  }
+  function wideOf(id) { return items.some(function (b) { return b.getAttribute("data-id") === id && b.classList.contains("item--wide"); }); }
+  function renderCart() {
+    var count = 0, total = 0;
+    cart.forEach(function (l) { count += l.qty; total += l.price * l.qty; });
+    drawCart(cart.map(function (l) {
+      var p = P[l.id];
+      return { id: l.id, name: p.name, sub: p.brand + " \u00b7 " + l.size, img: p.img, wide: wideOf(l.id), qty: l.qty, max: p.stock || 0, price: clp(l.price * l.qty), set: function (q) { l.qty = q; if (q < 1) cart.splice(cart.indexOf(l), 1); renderCart(); } };
+    }), count, total);
+  }
+  var openCart = null;
   function initCart() {
     var el = $("[data-cart]");
     var demo = $("[data-cart-demo]", el);
     var open = function () { demo.hidden = true; el.hidden = false; clearTimeout(toastTimer); $("[data-toast]").classList.remove("is-on"); requestAnimationFrame(function () { el.classList.add("is-open"); }); };
     var close = function () { el.classList.remove("is-open"); setTimeout(function () { el.hidden = true; demo.hidden = true; }, 450); };
+    openCart = open;
     $(".cart-btn").addEventListener("click", open);
     $$("[data-cart-close]", el).forEach(function (b) { b.addEventListener("click", close); });
     $("[data-cart-pay]", el).addEventListener("click", function () { demo.hidden = false; });

@@ -79,7 +79,7 @@
   }
   function filaPos(r, H) {
     var w = stage.clientWidth, ar = Math.abs(r), sg = r < 0 ? -1 : 1, mob = mq.matches;
-    var k = Math.max(mob ? 0.7 : 0.86, Math.min(1.3, w * 0.45 / (2.29 * H)));
+    var k = Math.max(0.86, Math.min(1.3, w * 0.45 / (2.29 * H)));
     var x = 3.9 * (1 - Math.exp(-ar / 3.4)) * H * k;
     var A = F.a, B = F.b, q = Math.min(0.98, x / A), root = Math.sqrt(1 - q * q);
     return {
@@ -89,7 +89,7 @@
       rot: sg * Math.atan(B * q / (A * root)) * 57.3 * 0.9,
       z: -3 * ar,
       b: 0.9 + 0.1 * Math.exp(-ar * ar),
-      o: clamp01((5 - ar) / 0.8)
+      o: clamp01((5 - ar) / 0.8) * (mob ? 1 - 0.45 * clamp01((ar - 0.25) / 0.75) : 1)
     };
   }
   function filaCss(it, r, H, W, extra) {
@@ -488,7 +488,7 @@
         if (mode === "overview" && !morph) { dragging = true; tween = null; vel = 0; pauseAuto(); }
       }
       if (dragging) {
-        var now = performance.now(), d = FILA ? -dx / (G.H * (mq.matches ? 0.7 : 0.95)) * G.step : -dx / (G.R * 0.95);
+        var now = performance.now(), d = FILA ? -dx / (G.H * (mq.matches ? 0.85 : 0.95)) * G.step : -dx / (G.R * 0.95);
         G.th += d; vel = d / Math.max(8, now - lt); lt = now;
       }
       lx = e.clientX;
@@ -739,16 +739,16 @@
         '<button type="button" class="pc__add" data-cat-add="' + r.id + '">Agregar al carro</button></div></li>';
     }
     /* luces: cada nicho se prende cuando entra a la pantalla, uno tras otro. Lo ya prendido no se apaga al pedir "Ver más" */
-    var lit = {}, NICHOS = document.documentElement.getAttribute("data-catalogo") === "nichos" && "IntersectionObserver" in window, turno = 0;
+    var lit = {}, NICHOS = document.documentElement.getAttribute("data-catalogo") === "nichos" && "IntersectionObserver" in window, turno = 0, ult = 0;
     var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var ojo = NICHOS && !quieto ? new IntersectionObserver(function (es) {
       es.filter(function (e) { return e.isIntersecting; }).forEach(function (e) {
         var li = e.target, now = performance.now();
         ojo.unobserve(li); lit[li.getAttribute("data-luz")] = 1;
-        turno = Math.max(now + 60, turno + 130);
-        setTimeout(function () { li.classList.add("is-lit"); }, turno - now);
+        turno = now - ult > 90 ? 0 : turno + 1; ult = now;
+        setTimeout(function () { li.classList.add("is-lit"); }, Math.min(turno, 5) * 70);
       });
-    }, { rootMargin: "0px 0px -14% 0px", threshold: 0.25 }) : null;
+    }, { rootMargin: "0px 0px -4% 0px", threshold: 0.12 }) : null;
     function luces(reset) {
       if (!ojo) { $$(".pc", grid).forEach(function (li) { li.classList.add("is-lit", "is-ya"); }); return; }
       ojo.disconnect(); if (reset) turno = 0;
